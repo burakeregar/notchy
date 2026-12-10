@@ -1,11 +1,121 @@
 import SwiftUI
 
+private struct TabWidthsKey: PreferenceKey {
+    static var defaultValue: [UUID: CGFloat] = [:]
+    static func reduce(value: inout [UUID: CGFloat], nextValue: () -> [UUID: CGFloat]) {
+        value.merge(nextValue(), uniquingKeysWith: { $1 })
+    }
+}
+
 struct SessionTabBar: View {
     @Bindable var sessionStore: SessionStore
 
+    private static let spacing: CGFloat = 2
+    private static let coordinateSpace = "SessionTabBar"
+
+    @State private var tabWidths: [UUID: CGFloat] = [:]
+    @State private var draggingId: UUID?
+    /// Layout x of the dragged tab when the drag began.
+    @State private var dragStartMinX: CGFloat = 0
+    @State private var dragTranslation: CGFloat = 0
+
+    /// Layout x of the tab at `index` in `ids`, derived from measured widths.
+    private func minX(of index: Int, in ids: [UUID]) -> CGFloat {
+        ids.prefix(index).reduce(0) { $0 + (tabWidths[$1] ?? 0) + Self.spacing }
+    }
+
+    /// How far the dragged tab is drawn from its layout slot, so it stays under the cursor.
+    private func offset(for id: UUID) -> CGFloat {
+        guard id == draggingId else { return 0 }
+        let ids = sessionStore.sessions.map(\.id)
+        guard let index = ids.firstIndex(of: id) else { return 0 }
+        return dragStartMinX + dragTranslation - minX(of: index, in: ids)
+    }
+
+    private func dragGesture(for id: UUID) -> some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.coordinateSpace))
+            .onChanged { value in
+                let ids = sessionStore.sessions.map(\.id)
+                if draggingId != id {
+                    guard let index = ids.firstIndex(of: id) else { return }
+                    draggingId = id
+                    dragStartMinX = minX(of: index, in: ids)
+                }
+                dragTranslation = value.translation.width
+
+                // Pick the slot whose position is closest to where the tab is drawn.
+                let width = tabWidths[id] ?? 0
+                let center = dragStartMinX + dragTranslation + width / 2
+                let others = ids.filter { $0 != id }
+                var best = 0
+                var bestDistance = CGFloat.infinity
+                for slot in 0...others.count {
+                    let distance = abs(minX(of: slot, in: others) + width / 2 - center)
+                    if distance < bestDistance {
+                        bestDistance = distance
+                        best = slot
+                    }
+                }
+                if ids.firstIndex(of: id) != best {
+                    withAnimation(.easeInOut(duration: 0.15)) {
+                        sessionStore.moveSession(id, to: best, persist: false)
+                    }
+                }
+            }
+            .onEnded { _ in
+                withAnimation(.easeOut(duration: 0.15)) {
+                    draggingId = nil
+                    dragTranslation = 0
+                }
+                sessionStore.persistSessionOrder()
+            }
+    }
+
     var body: some View {
-        HStack(spacing: 2) {
+        // Tabs at their natural width when they fit; otherwise scroll the tab row
+        // horizontally instead of letting its width force the whole panel (and
+        // the terminal) wider than the screen.
+        ScrollViewReader { proxy in
+            ViewThatFits(in: .horizontal) {
+                tabRow
+                ScrollView(.horizontal, showsIndicators: false) {
+                    tabRow
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .onAppear { scrollToActive(proxy, animated: false) }
+            .onChange(of: sessionStore.activeSessionId) { scrollToActive(proxy, animated: true) }
+        }
+    }
+
+    private func scrollToActive(_ proxy: ScrollViewProxy, animated: Bool) {
+        guard let id = sessionStore.activeSessionId else { return }
+        if animated {
+            withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
+        } else {
+            proxy.scrollTo(id)
+        }
+    }
+
+    private var tabRow: some View {
+        HStack(spacing: Self.spacing) {
             ForEach(sessionStore.sessions) { session in
+                tab(for: session)
+                    .background(GeometryReader { proxy in
+                        Color.clear.preference(key: TabWidthsKey.self, value: [session.id: proxy.size.width])
+                    })
+                    .offset(x: offset(for: session.id))
+                    .zIndex(session.id == draggingId ? 1 : 0)
+                    .gesture(dragGesture(for: session.id))
+                    .id(session.id)
+            }
+        }
+        .coordinateSpace(name: Self.coordinateSpace)
+        .onPreferenceChange(TabWidthsKey.self) { tabWidths = $0 }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private func tab(for session: TerminalSession) -> some View {
                 SessionTab(
                     session: session,
                     isActive: session.id == sessionStore.activeSessionId,
@@ -18,9 +128,6 @@ struct SessionTabBar: View {
                         sessionStore.renameSession(session.id, to: newName)
                     }
                 )
-            }
-        }
-        .fixedSize(horizontal: true, vertical: false)
     }
 }
 

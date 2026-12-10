@@ -253,6 +253,18 @@ class SessionStore {
         persistSessions()
     }
 
+    /// Moves a session to `index` in the tab order (index counted after removal).
+    func moveSession(_ id: UUID, to index: Int, persist: Bool = true) {
+        guard let from = sessions.firstIndex(where: { $0.id == id }) else { return }
+        let session = sessions.remove(at: from)
+        sessions.insert(session, at: max(0, min(index, sessions.count)))
+        if persist { persistSessions() }
+    }
+
+    func persistSessionOrder() {
+        persistSessions()
+    }
+
     func renameSession(_ id: UUID, to newName: String) {
         guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
         sessions[index].projectName = newName

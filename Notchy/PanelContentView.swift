@@ -83,7 +83,10 @@ struct PanelContentView: View {
                     )
 
 
+                // Priority so the tab bar gets the free width before the drag areas;
+                // it then takes only what its tabs need (or scrolls if they overflow).
                 SessionTabBar(sessionStore: sessionStore)
+                    .layoutPriority(1)
 
                 Rectangle()
                     .foregroundColor(.clear)
