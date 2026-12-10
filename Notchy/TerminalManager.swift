@@ -12,12 +12,120 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         super.init(frame: frame)
         registerForDraggedTypes([.fileURL])
         installArrowKeyMonitor()
+        installJumpToBottomButton()
     }
 
     required init?(coder: NSCoder) {
         super.init(coder: coder)
         registerForDraggedTypes([.fileURL])
         installArrowKeyMonitor()
+        installJumpToBottomButton()
+    }
+
+    // MARK: - Keep the reading position while output streams
+
+    /// False while the user has scrolled up to read. SwiftTerm moves the view to
+    /// the bottom on every new line of output (its own "user is scrolling" flag is
+    /// never set on macOS and isn't public), so while this is false the view is
+    /// put back on the same text after each chunk of output.
+    private var followsOutput = true
+    private var isFeeding = false
+    /// Index of the first line still held in the scrollback, i.e. how many lines
+    /// have been dropped off the top so far. Mirrors SwiftTerm's internal
+    /// `linesTop`, found by probing `getScrollInvariantLine`.
+    private var knownLinesTop = 0
+    private let jumpToBottomButton = NSButton()
+
+    private func linesTop() -> Int {
+        let terminal = getTerminal()
+        if terminal.getScrollInvariantLine(row: knownLinesTop) == nil {
+            if terminal.getScrollInvariantLine(row: 0) != nil {
+                knownLinesTop = 0 // buffer was cleared or reset
+            } else {
+                // Lines were dropped off the top; there is always at least a screenful left.
+                var row = knownLinesTop + 1
+                while terminal.getScrollInvariantLine(row: row) == nil, row < knownLinesTop + 1_000_000 { row += 1 }
+                knownLinesTop = row
+            }
+        } else if knownLinesTop > 0, terminal.getScrollInvariantLine(row: knownLinesTop - 1) != nil {
+            // Reset and grown again since the last probe: rescan from the start.
+            var row = 0
+            while terminal.getScrollInvariantLine(row: row) == nil { row += 1 }
+            knownLinesTop = row
+        }
+        return knownLinesTop
+    }
+
+    /// The top visible line, counted from the start of everything ever printed,
+    /// so it stays valid when old lines are dropped from the scrollback.
+    private func readingAnchor() -> Int? {
+        followsOutput ? nil : getTerminal().buffer.yDisp + linesTop()
+    }
+
+    private func restoreReadingPosition(_ anchor: Int) {
+        let terminal = getTerminal()
+        let top = linesTop()
+        // The text we were reading is gone (e.g. Claude Code cleared and
+        // redrew the screen): go back to following the output.
+        guard terminal.getScrollInvariantLine(row: max(anchor, top) + terminal.rows - 1) != nil else {
+            followsOutput = true
+            updateJumpToBottomButton()
+            return
+        }
+        let row = max(anchor - top, 0)
+        if row != terminal.buffer.yDisp {
+            scrollTo(row: row)
+        }
+    }
+
+    /// Called for every scroll: user scrolls (wheel, scroller) and output.
+    /// Only user scrolls decide whether to follow the output.
+    override func scrolled(source: TerminalView, position: Double) {
+        super.scrolled(source: source, position: position)
+        guard !isFeeding else { return }
+        followsOutput = !canScroll || position >= 1
+        updateJumpToBottomButton()
+    }
+
+    private func installJumpToBottomButton() {
+        let button = jumpToBottomButton
+        button.title = "Jump to bottom"
+        button.image = NSImage(systemSymbolName: "arrow.down", accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+        button.bezelStyle = .glass
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: 11, weight: .medium)
+        button.appearance = NSAppearance(named: .darkAqua)
+        button.target = self
+        button.action = #selector(jumpToBottom)
+        button.isHidden = true
+        button.sizeToFit()
+        addSubview(button)
+    }
+
+    private func updateJumpToBottomButton() {
+        jumpToBottomButton.isHidden = followsOutput
+        positionJumpToBottomButton()
+    }
+
+    private func positionJumpToBottomButton() {
+        let size = jumpToBottomButton.frame.size
+        let scrollerWidth = NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay)
+        let x = bounds.maxX - size.width - scrollerWidth - 12
+        let y = isFlipped ? bounds.maxY - size.height - 10 : bounds.minY + 10
+        jumpToBottomButton.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        positionJumpToBottomButton()
+    }
+
+    @objc private func jumpToBottom() {
+        scroll(toPosition: 1)
+        followsOutput = true
+        updateJumpToBottomButton()
+        window?.makeFirstResponder(self)
     }
 
     deinit {
@@ -86,6 +194,10 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
             // Paste is recorded in paste(_:).
             if !event.modifierFlags.contains(.command) {
                 self.recordUse()
+                // Typing means you're back at the prompt; Page Up/Down, Home and End don't.
+                if !self.followsOutput, ![116, 121, 115, 119].contains(event.keyCode) {
+                    self.jumpToBottom()
+                }
             }
 
             let arrowCode: String?
@@ -183,7 +295,11 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     }
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
+        let anchor = readingAnchor()
+        isFeeding = true
         super.dataReceived(slice: slice)
+        isFeeding = false
+        if let anchor { restoreReadingPosition(anchor) }
         syncMouseReporting()
 
         guard let id = sessionId else { return }
@@ -299,6 +415,9 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         terminal.disableFullRedrawOnAnyChanges = false
         // Turned back on only while a program requests mouse events; see syncMouseReporting().
         terminal.allowMouseReporting = false
+        // SwiftTerm keeps 500 lines by default, which a single Claude Code reply can
+        // exceed; scrolled-up reading positions only hold while the text is still there.
+        terminal.changeScrollback(5_000)
 
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let environment = buildEnvironment()

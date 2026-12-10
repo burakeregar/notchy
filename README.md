@@ -8,9 +8,16 @@ A macOS menu bar app that puts Claude Code right in your MacBook's notch. Hover 
 
 - **Notch integration** — hover over the MacBook notch to reveal the terminal panel
 - **Xcode project detection** — automatically discovers open Xcode projects and `cd`s into them
-- **Multi-session tabs** — run multiple Claude Code sessions side by side
+- **Multi-session tabs** — run multiple Claude Code sessions side by side; drag tabs to reorder them, and the tab bar scrolls when there are more than fit
+- **Tabs remember where you were** — restored tabs reopen in the directory you last `cd`'d into
+- **Recently used tabs** — tabs you've typed into in the last 24 hours are tinted green, and the menu bar menu lists sessions by when you last used them (with a "Used 2 hours ago" note), so it's easy to pick up where you left off
+- **Full size button** — the button next to + resizes the panel to nearly the full screen width and most of its height; press it again to go back. You can still resize the panel by hand
 - **Live status in the notch** — animated pill shows whether Claude is working, waiting, or done
 - **Git checkpoints** — Cmd+S to snapshot your project before Claude makes changes
+- **Smart copy** — Claude Code hard-wraps its output to the terminal width, so copied paragraphs normally paste with line breaks mid-sentence. Cmd+C on such a selection copies a cleaned-up version instead and shows it in an editable card (switch between Cleaned and Original; Esc to close). The clipboard always holds whatever the card shows
+- **Selections that stick** — text stays selected while Claude is printing output, so you can copy mid-response
+- **Scrolling stays put** — scroll up to read and new output won't pull you back down; a "Jump to bottom" button appears until you return, and typing takes you back to the prompt
+- **Crash and activity logs** — written to `~/Library/Logs/Notchy/`; open them with "Open Logs Folder" in the menu bar menu
 
 ## Requirements
 
@@ -24,6 +31,14 @@ Open `Notchy.xcodeproj` in Xcode and build (Cmd+B), or from the command line:
 ```bash
 xcodebuild -project Notchy.xcodeproj -scheme Notchy -configuration Debug build
 ```
+
+To build a Release copy, install it to `/Applications` and relaunch it:
+
+```bash
+scripts/install.sh              # add --no-launch to skip relaunching
+```
+
+The app is ad-hoc signed, so after a fresh install macOS may ask again for Automation (Xcode) and folder access.
 
 ## Dependencies
 
