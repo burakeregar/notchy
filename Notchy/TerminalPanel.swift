@@ -10,6 +10,13 @@ class TerminalPanel: NSPanel {
     private static let collapsedHeight: CGFloat = 44
     private var expandedHeight: CGFloat = 500
 
+    /// The "full size" preset: nearly the full screen width, and tall enough to
+    /// reach this share of the screen height from the top.
+    private static let presetSideMargin: CGFloat = 12
+    private static let presetHeightFraction: CGFloat = 0.825
+    /// Frame to go back to when the full size button is pressed again.
+    private var frameBeforePreset: NSRect?
+
     init(sessionStore: SessionStore) {
         self.sessionStore = sessionStore
 
@@ -33,7 +40,8 @@ class TerminalPanel: NSPanel {
         let contentView = PanelContentView(
             sessionStore: sessionStore,
             onClose: { [weak self] in self?.hidePanel() },
-            onToggleExpand: { [weak self] in self?.handleToggleExpand() }
+            onToggleExpand: { [weak self] in self?.handleToggleExpand() },
+            onFullSize: { [weak self] in self?.toggleFullSize() }
         )
         let hosting = ClickThroughHostingView(rootView: contentView)
         self.contentView = hosting
@@ -71,8 +79,10 @@ class TerminalPanel: NSPanel {
         if let screen = NSScreen.main {
             let panelWidth = frame.width
             let panelHeight = frame.height
-            let x = rect.midX - panelWidth / 2
-            let y = screen.visibleFrame.maxY - panelHeight
+            // Keep a wide panel on screen instead of centering it past the edge.
+            let visible = screen.visibleFrame
+            let x = max(visible.minX, min(rect.midX - panelWidth / 2, visible.maxX - panelWidth))
+            let y = visible.maxY - panelHeight
             setFrameOrigin(NSPoint(x: x, y: y))
         }
         makeKeyAndOrderFront(nil)
@@ -92,6 +102,43 @@ class TerminalPanel: NSPanel {
 
     func hidePanel() {
         orderOut(nil)
+    }
+
+    /// Resize to the preset size, keeping the top edge where it is. Pressing it
+    /// again while still at that size goes back to the previous frame. Nothing is
+    /// locked: the panel stays freely resizable.
+    private func toggleFullSize() {
+        guard let screen = screen ?? NSScreen.main else { return }
+
+        if !sessionStore.isTerminalExpanded {
+            sessionStore.isTerminalExpanded = true
+            minSize = NSSize(width: 480, height: 300)
+            updateOpacity()
+        }
+        var current = frame
+        if current.height < minSize.height {
+            // Was collapsed to the tab bar: remember the expanded height instead.
+            current.origin.y -= expandedHeight - current.height
+            current.size.height = expandedHeight
+        }
+
+        let screenFrame = screen.frame
+        let width = screenFrame.width - 2 * Self.presetSideMargin
+        let top = frame.maxY
+        let bottom = max(screen.visibleFrame.minY, screenFrame.maxY - (screenFrame.height * Self.presetHeightFraction).rounded())
+        let preset = NSRect(x: screenFrame.midX - width / 2, y: bottom, width: width, height: top - bottom)
+
+        if let previous = frameBeforePreset, Self.isClose(frame, preset) {
+            frameBeforePreset = nil
+            setFrame(previous, display: true, animate: false)
+        } else {
+            frameBeforePreset = current
+            setFrame(preset, display: true, animate: false)
+        }
+    }
+
+    private static func isClose(_ a: NSRect, _ b: NSRect) -> Bool {
+        abs(a.minX - b.minX) < 2 && abs(a.minY - b.minY) < 2 && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
     }
 
     private func handleToggleExpand() {

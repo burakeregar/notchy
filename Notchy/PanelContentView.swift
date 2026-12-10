@@ -34,6 +34,7 @@ struct PanelContentView: View {
     @Bindable var sessionStore: SessionStore
     var onClose: () -> Void
     var onToggleExpand: (() -> Void)?
+    var onFullSize: (() -> Void)?
     @State private var showRestoreConfirmation = false
 
     private var foregroundOpacity: Double {
@@ -98,6 +99,17 @@ struct PanelContentView: View {
                         })
                             .frame(height: 200)
                     )
+
+                Button(action: { onFullSize?() }) {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 11, weight: .medium))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(.white.opacity(foregroundOpacity))
+                .help("Full size (click again to go back)")
+                .padding(.trailing, -8)
 
                 ZStack {
                     Button(action: { sessionStore.createQuickSession() }) {
