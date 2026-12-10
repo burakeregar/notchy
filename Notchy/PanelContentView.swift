@@ -227,6 +227,11 @@ struct PanelContentView: View {
                 }
             }
         }
+        .overlay(alignment: .bottom) {
+            if sessionStore.isTerminalExpanded, SmartCopyController.shared.pending != nil {
+                SmartCopyEditor(controller: SmartCopyController.shared)
+            }
+        }
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8.5, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 8.5))
         .background(Color(nsColor: NSColor(white: 0.1, alpha: 1.0)).opacity(chromeBackgroundOpacity))
         .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8.5, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 8.5))

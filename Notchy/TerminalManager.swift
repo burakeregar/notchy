@@ -24,6 +24,56 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         if let monitor = keyMonitor {
             NSEvent.removeMonitor(monitor)
         }
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    /// Repaint the whole terminal whenever its window comes back (becomes key or
+    /// visible again), in case AppKit discarded the layer's contents while hidden.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        center.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        guard let window else { return }
+        center.addObserver(self, selector: #selector(windowNeedsRepaint), name: NSWindow.didBecomeKeyNotification, object: window)
+        center.addObserver(self, selector: #selector(windowNeedsRepaint), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        needsDisplay = true
+    }
+
+    /// Cmd+C. When a multi-line selection looks hard-wrapped by the TUI, copy a
+    /// version with those breaks removed and open an editor to review it.
+    /// Otherwise copy exactly what SwiftTerm would.
+    override func copy(_ sender: Any) {
+        guard let original = getSelection(), original.contains("\n") else {
+            super.copy(sender)
+            return
+        }
+        let cleaned = SmartCopy.unwrap(original, columns: getTerminal().cols)
+        guard cleaned != original else {
+            super.copy(sender)
+            return
+        }
+        SmartCopyController.shared.present(original: original, cleaned: cleaned, from: self)
+    }
+
+    /// SwiftTerm clears the selection on every chunk of output (and every
+    /// linefeed) while `allowMouseReporting` is true, which is its default. With
+    /// Claude Code redrawing its spinner several times a second that makes
+    /// selecting text impossible while a session is working. Only enable mouse
+    /// reporting while the running program has actually asked for mouse events
+    /// (vim, htop, ...); otherwise keep it off so selections survive output.
+    /// Runs after each feed, so a mode switch takes effect on the next chunk.
+    private func syncMouseReporting() {
+        let wantsMouse = getTerminal().mouseMode != .off
+        if allowMouseReporting != wantsMouse {
+            allowMouseReporting = wantsMouse
+            Log.info("Mouse reporting \(wantsMouse ? "on" : "off") for session \(sessionId?.uuidString ?? "?")", category: "terminal")
+        }
+    }
+
+    @objc private func windowNeedsRepaint(_ notification: Notification) {
+        guard window?.occlusionState.contains(.visible) ?? false else { return }
+        needsDisplay = true
     }
 
     /// Intercept arrow key events locally and send standard VT100/xterm sequences
@@ -117,6 +167,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
 
     override func dataReceived(slice: ArraySlice<UInt8>) {
         super.dataReceived(slice: slice)
+        syncMouseReporting()
 
         guard let id = sessionId else { return }
 
@@ -222,6 +273,15 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         terminal.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
         terminal.nativeBackgroundColor = NSColor(white: 0.1, alpha: 1.0)
         terminal.nativeForegroundColor = NSColor(white: 0.9, alpha: 1.0)
+        // SwiftTerm defaults this to true on Big Sur+, which forces the layer's
+        // contentsFormat to RGBA8Uint so AppKit only repaints the changed rows.
+        // That relies on the layer keeping its previous pixels; after the panel
+        // is hidden or occluded (switching apps) the backing store can be
+        // discarded, and every partial repaint then shows black until a full
+        // redraw (click) or a new backing store (resize). Always repaint fully.
+        terminal.disableFullRedrawOnAnyChanges = false
+        // Turned back on only while a program requests mouse events; see syncMouseReporting().
+        terminal.allowMouseReporting = false
 
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let environment = buildEnvironment()
