@@ -82,6 +82,12 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self, self.window?.firstResponder === self else { return event }
 
+            // Typing counts as using the tab; Cmd shortcuts (copy, new tab, ...) don't.
+            // Paste is recorded in paste(_:).
+            if !event.modifierFlags.contains(.command) {
+                self.recordUse()
+            }
+
             let arrowCode: String?
             switch event.keyCode {
             case 126: arrowCode = "A" // Up
@@ -107,6 +113,16 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         }
     }
 
+    private func recordUse() {
+        guard let id = sessionId else { return }
+        SessionStore.shared.recordUse(of: id)
+    }
+
+    override func paste(_ sender: Any) {
+        recordUse()
+        super.paste(sender)
+    }
+
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         return .copy
     }
@@ -117,6 +133,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         }
         let paths = items.map { "'" + $0.path.replacingOccurrences(of: "'", with: "'\\''") + "'" }.joined(separator: " ")
         send(txt: paths)
+        recordUse()
         return true
     }
 

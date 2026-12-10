@@ -195,7 +195,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
 
         if !sessionStore.sessions.isEmpty {
-            for session in sessionStore.sessions {
+            // Most recently used first, so it's easy to pick up where you left off.
+            let now = Date()
+            for session in sessionStore.sessionsByRecentUse {
                 let item = NSMenuItem(
                     title: session.projectName,
                     action: #selector(selectSession(_:)),
@@ -203,6 +205,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 item.target = self
                 item.representedObject = session.id
+                if let last = session.lastUsedAt {
+                    item.subtitle = now.timeIntervalSince(last) < 60
+                        ? "Used just now"
+                        : "Used " + last.formatted(.relative(presentation: .named, unitsStyle: .wide))
+                }
+                if SessionStore.isRecentlyUsed(session, now: now) {
+                    item.image = Self.recentUseDot
+                }
                 menu.addItem(item)
             }
             menu.addItem(.separator())
@@ -247,6 +257,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
     }
+
+    /// Green dot marking sessions used in the last 24 hours, matching the tab tint.
+    private static let recentUseDot: NSImage = {
+        let image = NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Used in the last 24 hours")!
+            .withSymbolConfiguration(.init(pointSize: 7, weight: .regular).applying(.init(paletteColors: [.systemGreen])))!
+        return image
+    }()
 
     @objc private func selectSession(_ sender: NSMenuItem) {
         guard let sessionId = sender.representedObject as? UUID else { return }

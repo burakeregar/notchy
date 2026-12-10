@@ -116,9 +116,12 @@ struct SessionTabBar: View {
     }
 
     private func tab(for session: TerminalSession) -> some View {
+        // Re-evaluated every minute so the green "used in the last 24h" tint expires on time.
+        TimelineView(.everyMinute) { context in
                 SessionTab(
                     session: session,
                     isActive: session.id == sessionStore.activeSessionId,
+                    recentlyUsed: SessionStore.isRecentlyUsed(session, now: context.date),
                     terminalActive: session.hasStarted && sessionStore.activeXcodeProjects.contains(session.projectName),
                     terminalStatus: session.terminalStatus,
                     foregroundOpacity: sessionStore.isWindowFocused ? 1.0 : 0.6,
@@ -128,12 +131,15 @@ struct SessionTabBar: View {
                         sessionStore.renameSession(session.id, to: newName)
                     }
                 )
+        }
     }
 }
 
 struct SessionTab: View {
     let session: TerminalSession
     let isActive: Bool
+    /// Used (typed into) within the last 24 hours; drawn with a green tint.
+    var recentlyUsed: Bool = false
     let terminalActive: Bool
     var terminalStatus: TerminalStatus = .idle
     var foregroundOpacity: Double = 1.0
@@ -148,6 +154,11 @@ struct SessionTab: View {
     @State private var showRestoreConfirmation = false
 
     private var name: String { session.projectName }
+
+    private var lastUsedDescription: String {
+        guard let last = session.lastUsedAt else { return "Not used yet" }
+        return "Last used " + last.formatted(.relative(presentation: .named))
+    }
 
     private func refreshLatestCheckpoint() {
         guard let dir = session.projectPath else { return }
@@ -199,8 +210,9 @@ struct SessionTab: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isActive
-                    ? Color.accentColor.opacity(0.15)
+                .fill(recentlyUsed
+                    ? Color.green.opacity(isHovering ? 0.24 : 0.18)
+                    : isActive ? Color.accentColor.opacity(0.15)
                     : isHovering ? Color.white.opacity(0.05) : Color.clear)
         )
         .overlay(
@@ -216,6 +228,7 @@ struct SessionTab: View {
             }
         }
         .onTapGesture(perform: onSelect)
+        .help(lastUsedDescription)
         .overlay(MiddleClickView { onClose() })
         .contextMenu {
 //            Button("Save Checkpoint") {

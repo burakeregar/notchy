@@ -102,7 +102,7 @@ class SessionStore {
     }
 
     private func persistSessions() {
-        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory) }
+        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory, lastUsedAt: $0.lastUsedAt) }
         if let data = try? JSONEncoder().encode(persisted) {
             UserDefaults.standard.set(data, forKey: Self.sessionsKey)
         }
@@ -119,6 +119,40 @@ class SessionStore {
         Log.debug("\(sessions[index].projectName) cwd -> \(directory)", category: "terminal")
         sessions[index].workingDirectory = directory
         persistSessions()
+    }
+
+    // MARK: - Usage tracking
+
+    /// A tab counts as recently used (green in the tab bar) for this long after its last input.
+    static let recentUseWindow: TimeInterval = 24 * 60 * 60
+    /// Input is recorded at most this often per tab, so typing doesn't rewrite
+    /// UserDefaults (and redraw the tab bar) on every keystroke.
+    private static let usageRecordInterval: TimeInterval = 10
+
+    /// Called when the user types, pastes or drops something into a tab's terminal.
+    func recordUse(of id: UUID) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        let now = Date()
+        if let last = sessions[index].lastUsedAt, now.timeIntervalSince(last) < Self.usageRecordInterval { return }
+        sessions[index].lastUsedAt = now
+        persistSessions()
+    }
+
+    static func isRecentlyUsed(_ session: TerminalSession, now: Date = Date()) -> Bool {
+        guard let last = session.lastUsedAt else { return false }
+        return now.timeIntervalSince(last) < recentUseWindow
+    }
+
+    /// Sessions ordered by most recent use; never-used ones last, in tab order.
+    var sessionsByRecentUse: [TerminalSession] {
+        sessions.enumerated().sorted { a, b in
+            switch (a.element.lastUsedAt, b.element.lastUsedAt) {
+            case let (x?, y?): return x > y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.offset < b.offset
+            }
+        }.map(\.element)
     }
 
     /// Start or stop the polling timer based on pinned state

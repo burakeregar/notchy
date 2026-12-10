@@ -26,6 +26,9 @@ struct TerminalSession: Identifiable {
     let createdAt: Date
     /// When the session most recently entered the .working state
     var workingStartedAt: Date?
+    /// When the user last typed, pasted or dropped something into this tab.
+    /// Claude's own activity (e.g. auto-compact) doesn't count.
+    var lastUsedAt: Date?
 
     init(projectName: String, projectPath: String? = nil, workingDirectory: String? = nil, started: Bool = false) {
         self.id = UUID()
@@ -50,6 +53,7 @@ struct TerminalSession: Identifiable {
         self.generation = 0
         self.hasBeenSelected = false
         self.createdAt = Date()
+        self.lastUsedAt = persisted.lastUsedAt
     }
 }
 
@@ -59,4 +63,6 @@ struct PersistedSession: Codable {
     let projectName: String
     let projectPath: String?
     let workingDirectory: String
+    /// Optional so sessions saved before this field existed still decode.
+    let lastUsedAt: Date?
 }
