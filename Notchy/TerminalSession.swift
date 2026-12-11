@@ -29,6 +29,9 @@ struct TerminalSession: Identifiable {
     /// When the user last typed, pasted or dropped something into this tab.
     /// Claude's own activity (e.g. auto-compact) doesn't count.
     var lastUsedAt: Date?
+    /// Claude stopped working while another tab was selected, and the user hasn't
+    /// opened this tab since. Drawn as a blue dot in the tab bar.
+    var hasUnseenUpdate = false
 
     init(projectName: String, projectPath: String? = nil, workingDirectory: String? = nil, started: Bool = false) {
         self.id = UUID()

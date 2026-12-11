@@ -14,7 +14,15 @@ class SessionStore {
     static let shared = SessionStore()
 
     var sessions: [TerminalSession] = []
-    var activeSessionId: UUID?
+    var activeSessionId: UUID? {
+        didSet {
+            // Whatever the newly selected tab finished while it was in the background is now seen.
+            if let index = sessions.firstIndex(where: { $0.id == activeSessionId }),
+               sessions[index].hasUnseenUpdate {
+                sessions[index].hasUnseenUpdate = false
+            }
+        }
+    }
     var isPinned: Bool = {
         if UserDefaults.standard.object(forKey: "isPinned") == nil { return true }
         return UserDefaults.standard.bool(forKey: "isPinned")
@@ -316,6 +324,10 @@ class SessionStore {
             if status == .working && previous != .working {
                 sessions[index].workingStartedAt = Date()
             }
+            // Claude stopped in a tab the user isn't looking at: flag it until they open it.
+            if previous == .working && status != .working && id != activeSessionId {
+                sessions[index].hasUnseenUpdate = true
+            }
             if status == .waitingForInput && previous != .waitingForInput {
                 playSound(named: "waitingForInput")
                 if isPinned && !isTerminalExpanded && id == activeSessionId {
@@ -466,6 +478,7 @@ class SessionStore {
         Log.info("Restarting session \(sessions[index].projectName)", category: "session")
         TerminalManager.shared.destroyTerminal(for: id)
         sessions[index].terminalStatus = .idle
+        sessions[index].hasUnseenUpdate = false
         sessions[index].generation += 1
     }
 

@@ -124,6 +124,7 @@ struct SessionTabBar: View {
                     recentlyUsed: SessionStore.isRecentlyUsed(session, now: context.date),
                     terminalActive: session.hasStarted && sessionStore.activeXcodeProjects.contains(session.projectName),
                     terminalStatus: session.terminalStatus,
+                    hasUnseenUpdate: session.hasUnseenUpdate,
                     foregroundOpacity: sessionStore.isWindowFocused ? 1.0 : 0.6,
                     onSelect: { sessionStore.selectSession(session.id) },
                     onClose: { sessionStore.closeSession(session.id) },
@@ -142,6 +143,8 @@ struct SessionTab: View {
     var recentlyUsed: Bool = false
     let terminalActive: Bool
     var terminalStatus: TerminalStatus = .idle
+    /// Claude finished here while the user was on another tab; shown as a blue dot until selected.
+    var hasUnseenUpdate: Bool = false
     var foregroundOpacity: Double = 1.0
     let onSelect: () -> Void
     let onClose: () -> Void
@@ -184,7 +187,7 @@ struct SessionTab: View {
                 .foregroundColor(.green)
         case .idle, .interrupted:
             Circle()
-                .fill(Color.gray.opacity(0.4))
+                .fill(hasUnseenUpdate && !isActive ? Color(nsColor: .systemBlue) : Color.gray.opacity(0.4))
                 .frame(width: 6, height: 6)
         }
     }
