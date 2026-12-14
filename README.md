@@ -10,6 +10,7 @@ A macOS menu bar app that puts Claude Code right in your MacBook's notch. Hover 
 - **Xcode project detection** — automatically discovers open Xcode projects and `cd`s into them
 - **Multi-session tabs** — run multiple Claude Code sessions side by side; drag tabs to reorder them, and the tab bar scrolls when there are more than fit
 - **Tabs remember where you were** — restored tabs reopen in the directory you last `cd`'d into
+- **Tab groups with separate Claude logins** — group tabs under a colored label like browser tab groups (right-click a tab → Move to Group, or right-click +). A group can have its own Claude Code account: its tabs run with their own `CLAUDE_CONFIG_DIR` under `~/.claude-notchy/`, while settings, MCP servers, trusted folders, skills, plugins and conversation history stay shared with your main account. Click a group's label to collapse it; right-click it to rename, recolor, switch its login or ungroup
 - **Recently used tabs** — tabs you've typed into in the last 24 hours are tinted green, and the menu bar menu lists sessions by when you last used them (with a "Used 2 hours ago" note), so it's easy to pick up where you left off
 - **Full size button** — the button next to + resizes the panel to nearly the full screen width and most of its height; press it again to go back. You can still resize the panel by hand
 - **Live status in the notch** — animated pill shows whether Claude is working, waiting, or done

@@ -205,10 +205,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 item.target = self
                 item.representedObject = session.id
+                var details: [String] = []
+                if let group = sessionStore.group(withId: session.groupId) {
+                    details.append(group.name)
+                }
                 if let last = session.lastUsedAt {
-                    item.subtitle = now.timeIntervalSince(last) < 60
+                    details.append(now.timeIntervalSince(last) < 60
                         ? "Used just now"
-                        : "Used " + last.formatted(.relative(presentation: .named, unitsStyle: .wide))
+                        : "Used " + last.formatted(.relative(presentation: .named, unitsStyle: .wide)))
+                }
+                if !details.isEmpty {
+                    item.subtitle = details.joined(separator: " · ")
                 }
                 if SessionStore.isRecentlyUsed(session, now: now) {
                     item.image = Self.recentUseDot

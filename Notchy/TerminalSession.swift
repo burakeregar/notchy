@@ -32,8 +32,10 @@ struct TerminalSession: Identifiable {
     /// Claude stopped working while another tab was selected, and the user hasn't
     /// opened this tab since. Drawn as a blue dot in the tab bar.
     var hasUnseenUpdate = false
+    /// The tab group this tab belongs to, or nil when it isn't in one.
+    var groupId: UUID?
 
-    init(projectName: String, projectPath: String? = nil, workingDirectory: String? = nil, started: Bool = false) {
+    init(projectName: String, projectPath: String? = nil, workingDirectory: String? = nil, started: Bool = false, groupId: UUID? = nil) {
         self.id = UUID()
         self.projectName = projectName
         self.projectPath = projectPath
@@ -43,6 +45,7 @@ struct TerminalSession: Identifiable {
         self.generation = 0
         self.hasBeenSelected = started // if started immediately (e.g. "+" button), mark as selected
         self.createdAt = Date()
+        self.groupId = groupId
     }
 
     /// Restore a session from persisted data
@@ -57,6 +60,7 @@ struct TerminalSession: Identifiable {
         self.hasBeenSelected = false
         self.createdAt = Date()
         self.lastUsedAt = persisted.lastUsedAt
+        self.groupId = persisted.groupId
     }
 }
 
@@ -68,4 +72,33 @@ struct PersistedSession: Codable {
     let workingDirectory: String
     /// Optional so sessions saved before this field existed still decode.
     let lastUsedAt: Date?
+    /// Optional so sessions saved before tab groups existed still decode.
+    var groupId: UUID? = nil
+}
+
+/// A named, colored run of tabs in the tab bar, like a browser tab group.
+/// A group can also give its tabs their own Claude Code login (see `ClaudeProfiles`).
+struct TabGroup: Identifiable, Codable, Equatable {
+    let id: UUID
+    var name: String
+    var color: TabGroupColor
+    /// When true, tabs in this group run with `CLAUDE_CONFIG_DIR` pointing at `profileDirectory`.
+    var usesSeparateLogin: Bool
+    /// Created the first time a separate login is turned on, and kept afterwards so
+    /// turning it off and on again returns to the same account.
+    var profileDirectory: String?
+    /// Collapsed groups show only their chip (plus the selected tab, if it is one of theirs).
+    var isCollapsed = false
+
+    /// The Claude Code config directory for this group's tabs; nil means the default one.
+    var claudeConfigDir: String? {
+        usesSeparateLogin ? profileDirectory : nil
+    }
+}
+
+enum TabGroupColor: String, Codable, CaseIterable, Identifiable {
+    case blue, purple, pink, red, orange, yellow, cyan
+
+    var id: String { rawValue }
+    var displayName: String { rawValue.capitalized }
 }

@@ -9,11 +9,22 @@ extension Notification.Name {
 
 }
 
+/// Asks the tab bar to show the "New Tab Group" dialog.
+struct NewGroupRequest {
+    /// The tab to put into the new group, or nil for an empty group.
+    var sessionId: UUID?
+}
+
 @Observable
 class SessionStore {
     static let shared = SessionStore()
 
     var sessions: [TerminalSession] = []
+    /// Tab groups in tab bar order. `sessions` is kept ordered to match: ungrouped
+    /// tabs first, then each group's tabs together (see `normalizeSessionOrder`).
+    var groups: [TabGroup] = []
+    /// Set to have the tab bar ask for a new group's name and login.
+    var newGroupRequest: NewGroupRequest?
     var activeSessionId: UUID? {
         didSet {
             // Whatever the newly selected tab finished while it was in the background is now seen.
@@ -81,6 +92,7 @@ class SessionStore {
     }
 
     private static let sessionsKey = "persistedSessions"
+    private static let groupsKey = "persistedTabGroups"
     private static let activeSessionKey = "activeSessionId"
 
     init() {
@@ -91,10 +103,15 @@ class SessionStore {
     // MARK: - Session Persistence
 
     private func restoreSessions() {
+        if let data = UserDefaults.standard.data(forKey: Self.groupsKey),
+           let persisted = try? JSONDecoder().decode([TabGroup].self, from: data) {
+            groups = persisted
+        }
         guard let data = UserDefaults.standard.data(forKey: Self.sessionsKey),
               let persisted = try? JSONDecoder().decode([PersistedSession].self, from: data),
               !persisted.isEmpty else { return }
         sessions = persisted.map { TerminalSession(persisted: $0) }
+        normalizeSessionOrder()
         if let savedId = UserDefaults.standard.string(forKey: Self.activeSessionKey),
            let uuid = UUID(uuidString: savedId),
            sessions.contains(where: { $0.id == uuid }) {
@@ -110,9 +127,12 @@ class SessionStore {
     }
 
     private func persistSessions() {
-        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory, lastUsedAt: $0.lastUsedAt) }
+        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory, lastUsedAt: $0.lastUsedAt, groupId: $0.groupId) }
         if let data = try? JSONEncoder().encode(persisted) {
             UserDefaults.standard.set(data, forKey: Self.sessionsKey)
+        }
+        if let data = try? JSONEncoder().encode(groups) {
+            UserDefaults.standard.set(data, forKey: Self.groupsKey)
         }
         if let activeId = activeSessionId {
             UserDefaults.standard.set(activeId.uuidString, forKey: Self.activeSessionKey)
@@ -237,6 +257,7 @@ class SessionStore {
             Log.info("Detected Xcode project \(project.name), adding session", category: "session")
             sessions.append(session)
         }
+        normalizeSessionOrder()
         persistSessions()
     }
 
@@ -283,15 +304,170 @@ class SessionStore {
         }
     }
 
-    /// "+" button: creates a plain terminal session with no project association
+    /// "+" button: creates a plain terminal session with no project association,
+    /// in the same group (and so with the same Claude login) as the selected tab.
     func createQuickSession() {
+        createQuickSession(inGroup: activeSession?.groupId)
+    }
+
+    func createQuickSession(inGroup groupId: UUID?) {
         let session = TerminalSession(
             projectName: "Terminal",
-            started: true
+            started: true,
+            groupId: groups.contains(where: { $0.id == groupId }) ? groupId : nil
         )
         sessions.append(session)
+        normalizeSessionOrder()
         activeSessionId = session.id
         Log.info("Created quick terminal session", category: "session")
+        persistSessions()
+    }
+
+    // MARK: - Tab groups
+
+    func group(withId id: UUID?) -> TabGroup? {
+        guard let id else { return nil }
+        return groups.first { $0.id == id }
+    }
+
+    /// The Claude Code config directory a tab's terminal runs with; nil means the default login.
+    func claudeConfigDir(for session: TerminalSession) -> String? {
+        group(withId: session.groupId)?.claudeConfigDir
+    }
+
+    func sessions(inGroup groupId: UUID?) -> [TerminalSession] {
+        sessions.filter { $0.groupId == groupId }
+    }
+
+    /// Keeps every group's tabs next to each other: ungrouped tabs first, then one
+    /// run per group in group order. Order within a run is left alone.
+    private func normalizeSessionOrder() {
+        var rank: [UUID: Int] = [:]
+        for (index, group) in groups.enumerated() { rank[group.id] = index }
+        // A tab whose group no longer exists goes back to being ungrouped.
+        for index in sessions.indices {
+            if let groupId = sessions[index].groupId, rank[groupId] == nil {
+                sessions[index].groupId = nil
+            }
+        }
+        let sorted = sessions.enumerated().sorted { a, b in
+            let rankA = a.element.groupId.flatMap { rank[$0] } ?? -1
+            let rankB = b.element.groupId.flatMap { rank[$0] } ?? -1
+            return rankA != rankB ? rankA < rankB : a.offset < b.offset
+        }.map(\.element)
+        if sorted.map(\.id) != sessions.map(\.id) {
+            sessions = sorted
+        }
+    }
+
+    /// Restarts the tab's shell if one is running, so it starts again with its
+    /// group's current environment. Tabs that haven't been opened yet need nothing.
+    private func restartIfRunning(_ id: UUID) {
+        guard TerminalManager.shared.hasTerminal(for: id) else { return }
+        restartSession(id)
+    }
+
+    /// How many running terminals would be restarted (ending whatever runs in
+    /// them) by moving this tab to `groupId`. The UI confirms first when it's not zero.
+    func restartsNeeded(movingSession id: UUID, toGroup groupId: UUID?) -> Int {
+        guard let session = sessions.first(where: { $0.id == id }),
+              TerminalManager.shared.hasTerminal(for: id) else { return 0 }
+        return claudeConfigDir(for: session) != group(withId: groupId)?.claudeConfigDir ? 1 : 0
+    }
+
+    /// Running terminals in a group. Changing the group's login, or removing a
+    /// group that has its own login, restarts these.
+    func runningTerminalCount(inGroup groupId: UUID) -> Int {
+        sessions.filter { $0.groupId == groupId && TerminalManager.shared.hasTerminal(for: $0.id) }.count
+    }
+
+    @discardableResult
+    func createGroup(name: String, separateLogin: Bool, adding sessionId: UUID? = nil) -> UUID {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalName = trimmed.isEmpty ? "Group \(groups.count + 1)" : trimmed
+        let usedColors = Set(groups.map(\.color))
+        let color = TabGroupColor.allCases.first { !usedColors.contains($0) }
+            ?? TabGroupColor.allCases[groups.count % TabGroupColor.allCases.count]
+        let group = TabGroup(
+            id: UUID(),
+            name: finalName,
+            color: color,
+            usesSeparateLogin: separateLogin,
+            profileDirectory: separateLogin ? ClaudeProfiles.createDirectory(named: finalName) : nil
+        )
+        groups.append(group)
+        Log.info("Created tab group \(finalName) (claude config: \(group.claudeConfigDir ?? "default"))", category: "session")
+        if let sessionId {
+            moveSession(sessionId, toGroup: group.id)
+        } else {
+            persistSessions()
+        }
+        return group.id
+    }
+
+    /// Puts a tab into a group (nil takes it out of its group). If that changes the
+    /// Claude login the tab runs with, its terminal is restarted.
+    func moveSession(_ id: UUID, toGroup groupId: UUID?) {
+        guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        let target = group(withId: groupId)
+        guard sessions[index].groupId != target?.id else { return }
+        let needsRestart = claudeConfigDir(for: sessions[index]) != target?.claudeConfigDir
+        sessions[index].groupId = target?.id
+        // Join at the end of the new group rather than wherever the tab happened to be.
+        let session = sessions.remove(at: index)
+        sessions.append(session)
+        normalizeSessionOrder()
+        if needsRestart { restartIfRunning(id) }
+        persistSessions()
+    }
+
+    func renameGroup(_ id: UUID, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        // The profile directory keeps its original name; moving it would sign the group out.
+        groups[index].name = trimmed
+        persistSessions()
+    }
+
+    func setGroupColor(_ id: UUID, to color: TabGroupColor) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        groups[index].color = color
+        persistSessions()
+    }
+
+    func toggleGroupCollapsed(_ id: UUID) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        groups[index].isCollapsed.toggle()
+        persistSessions()
+    }
+
+    /// Switches a group between its own Claude login and the default one, restarting
+    /// its running terminals so they pick up the change.
+    func setGroupUsesSeparateLogin(_ id: UUID, _ separate: Bool) {
+        guard let index = groups.firstIndex(where: { $0.id == id }),
+              groups[index].usesSeparateLogin != separate else { return }
+        if separate && groups[index].profileDirectory == nil {
+            groups[index].profileDirectory = ClaudeProfiles.createDirectory(named: groups[index].name)
+        }
+        groups[index].usesSeparateLogin = separate
+        Log.info("Tab group \(groups[index].name) now uses claude config: \(groups[index].claudeConfigDir ?? "default")", category: "session")
+        for session in sessions(inGroup: id) {
+            restartIfRunning(session.id)
+        }
+        persistSessions()
+    }
+
+    /// Removes a group and leaves its tabs ungrouped (on the default login). Its
+    /// profile directory, if any, stays on disk so the login isn't lost by accident.
+    func removeGroup(_ id: UUID) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        let group = groups.remove(at: index)
+        Log.info("Removed tab group \(group.name)", category: "session")
+        let members = sessions.filter { $0.groupId == id }.map(\.id)
+        normalizeSessionOrder() // clears the dangling group ids
+        if group.claudeConfigDir != nil {
+            members.forEach(restartIfRunning)
+        }
         persistSessions()
     }
 

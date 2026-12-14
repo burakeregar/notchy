@@ -120,7 +120,11 @@ struct PanelContentView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundColor(.white.opacity(foregroundOpacity))
-                    .help("New session")
+                    .help("New session (right-click for a new tab group)")
+                    .contextMenu {
+                        Button("New Tab") { sessionStore.createQuickSession() }
+                        Button("New Tab Group…") { sessionStore.newGroupRequest = NewGroupRequest(sessionId: nil) }
+                    }
                 }
                 .padding(.leading, -4)
                 .padding(.trailing, -10)
@@ -206,6 +210,7 @@ struct PanelContentView: View {
                             sessionId: session.id,
                             workingDirectory: session.workingDirectory,
                             launchClaude: session.projectPath != nil,
+                            claudeConfigDir: sessionStore.claudeConfigDir(for: session),
                             generation: session.generation
                         )
                     } else if session.projectPath != nil && !sessionStore.activeXcodeProjects.contains(session.projectName) {

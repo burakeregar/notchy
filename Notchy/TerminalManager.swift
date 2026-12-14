@@ -393,7 +393,14 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
 
     private var terminals: [UUID: LocalProcessTerminalView] = [:]
 
-    func terminal(for sessionId: UUID, workingDirectory: String, launchClaude: Bool = true) -> LocalProcessTerminalView {
+    /// Whether a shell is currently running for this session.
+    func hasTerminal(for sessionId: UUID) -> Bool {
+        terminals[sessionId] != nil
+    }
+
+    /// - Parameter claudeConfigDir: Claude Code config directory for this tab's group
+    ///   (its own login), or nil for the default one. Fixed for the life of the shell.
+    func terminal(for sessionId: UUID, workingDirectory: String, launchClaude: Bool = true, claudeConfigDir: String? = nil) -> LocalProcessTerminalView {
         if let existing = terminals[sessionId] {
             return existing
         }
@@ -420,9 +427,9 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         terminal.changeScrollback(5_000)
 
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
-        let environment = buildEnvironment()
+        let environment = buildEnvironment(claudeConfigDir: claudeConfigDir)
 
-        Log.info("Starting terminal for session \(sessionId) in \(workingDirectory) (shell: \(shell))", category: "terminal")
+        Log.info("Starting terminal for session \(sessionId) in \(workingDirectory) (shell: \(shell), claude config: \(claudeConfigDir ?? "default"))", category: "terminal")
         terminal.startProcess(
             executable: shell,
             args: ["--login"],
@@ -519,13 +526,19 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
     }
 
     func destroyTerminal(for sessionId: UUID) {
-        if terminals[sessionId] != nil {
+        if let terminal = terminals[sessionId] {
             Log.info("Destroying terminal for session \(sessionId)", category: "terminal")
+            // End the shell (and the claude inside it) now instead of whenever the view
+            // is released: a tab restarted into another group must not leave a session
+            // running under the previous account.
+            if terminal.process?.running == true {
+                terminal.terminate()
+            }
         }
         terminals.removeValue(forKey: sessionId)
     }
 
-    private func buildEnvironment() -> [String] {
+    private func buildEnvironment(claudeConfigDir: String?) -> [String] {
         var env = ProcessInfo.processInfo.environment
         env["TERM"] = "xterm-256color"
         env["LANG"] = env["LANG"] ?? "en_US.UTF-8"
@@ -538,6 +551,12 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         // breaks `claude --resume`. Sessions in Notchy tabs are always top-level.
         for key in env.keys where key.hasPrefix("CLAUDE") {
             env.removeValue(forKey: key)
+        }
+
+        // Tabs in a group with its own login get that group's config directory.
+        if let claudeConfigDir {
+            ClaudeProfiles.prepare(claudeConfigDir)
+            env["CLAUDE_CONFIG_DIR"] = claudeConfigDir
         }
         return env.map { "\($0.key)=\($0.value)" }
     }
