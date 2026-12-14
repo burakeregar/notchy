@@ -18,6 +18,7 @@ A macOS menu bar app that puts Claude Code right in your MacBook's notch. Hover 
 - **Smart copy** — Claude Code hard-wraps its output to the terminal width, so copied paragraphs normally paste with line breaks mid-sentence. Cmd+C on such a selection copies a cleaned-up version instead and shows it in an editable card (switch between Cleaned and Original; Esc to close). The clipboard always holds whatever the card shows
 - **Selections that stick** — text stays selected while Claude is printing output, so you can copy mid-response
 - **Scrolling stays put** — scroll up to read and new output won't pull you back down; a "Jump to bottom" button appears until you return, and typing takes you back to the prompt
+- **Clickable paths and links** — click a file path in the terminal to open it (Cmd-click shows it in Finder; apps and scripts are always shown rather than run). Click a web link to open it in your default browser, or Cmd-click to choose the browser
 - **Crash and activity logs** — written to `~/Library/Logs/Notchy/`; open them with "Open Logs Folder" in the menu bar menu
 
 ## Requirements

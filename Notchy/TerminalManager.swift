@@ -5,6 +5,8 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     var sessionId: UUID?
     private var keyMonitor: Any?
     private var statusDebounceWork: DispatchWorkItem?
+    /// Held here because the view only keeps a weak reference to its delegate.
+    private var linkDelegate: TerminalLinkDelegate?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -13,6 +15,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         registerForDraggedTypes([.fileURL])
         installArrowKeyMonitor()
         installJumpToBottomButton()
+        installLinkDelegate()
     }
 
     required init?(coder: NSCoder) {
@@ -20,6 +23,14 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         registerForDraggedTypes([.fileURL])
         installArrowKeyMonitor()
         installJumpToBottomButton()
+        installLinkDelegate()
+    }
+
+    /// Routes clicks on links and file paths through `LinkOpener`.
+    private func installLinkDelegate() {
+        let delegate = TerminalLinkDelegate(view: self)
+        linkDelegate = delegate
+        terminalDelegate = delegate
     }
 
     // MARK: - Keep the reading position while output streams
