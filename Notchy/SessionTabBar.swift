@@ -220,7 +220,8 @@ struct SessionTab: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 6)
-                .stroke(isActive ? Color.accentColor.opacity(0.3) : Color.clear, lineWidth: 1)
+                // Drawn inside the tab's bounds so the thicker line isn't clipped by the tab row.
+                .strokeBorder(isActive ? Color.accentColor.opacity(0.9) : Color.clear, lineWidth: 2)
         )
         .onHover { hovering in
             isHovering = hovering
