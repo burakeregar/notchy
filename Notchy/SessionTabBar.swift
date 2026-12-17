@@ -50,11 +50,10 @@ struct SessionTabBar: View {
     // MARK: - Layout
 
     /// The tabs of a group (nil: the ungrouped tabs) that are on screen. A collapsed
-    /// group keeps only the selected tab, so the terminal on screen always has its tab.
+    /// group shows none, not even the selected one; its chip is outlined instead.
     private func visibleSessions(in group: TabGroup?) -> [TerminalSession] {
-        let members = sessionStore.sessions(inGroup: group?.id)
-        guard let group, group.isCollapsed else { return members }
-        return members.filter { $0.id == sessionStore.activeSessionId }
+        if let group, group.isCollapsed { return [] }
+        return sessionStore.sessions(inGroup: group?.id)
     }
 
     /// The run of tabs `id` can be dragged within: the visible tabs of its own group.
@@ -184,7 +183,10 @@ struct SessionTabBar: View {
     }
 
     private func scrollToActive(_ proxy: ScrollViewProxy, animated: Bool) {
-        guard let id = sessionStore.activeSessionId else { return }
+        guard let session = sessionStore.activeSession else { return }
+        // A tab in a collapsed group isn't in the row; its group's chip stands in for it.
+        let group = sessionStore.group(withId: session.groupId)
+        let id = group.map { $0.isCollapsed ? $0.id : session.id } ?? session.id
         if animated {
             withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(id) }
         } else {
@@ -209,13 +211,11 @@ struct SessionTabBar: View {
     /// A group's chip followed by its tabs, on a shared tint in the group's color.
     private func groupRun(for group: TabGroup) -> some View {
         let members = sessionStore.sessions(inGroup: group.id)
-        let visible = visibleSessions(in: group)
-        let visibleIds = Set(visible.map(\.id))
         return HStack(spacing: Self.spacing) {
             TabGroupChip(
                 group: group,
-                tabCount: members.count,
-                hiddenSessions: members.filter { !visibleIds.contains($0.id) },
+                sessions: members,
+                containsActive: members.contains { $0.id == sessionStore.activeSessionId },
                 onToggleCollapsed: {
                     withAnimation(.easeInOut(duration: 0.15)) { sessionStore.toggleGroupCollapsed(group.id) }
                 },
@@ -228,7 +228,7 @@ struct SessionTabBar: View {
                 onToggleSeparateLogin: { requestSeparateLogin(!group.usesSeparateLogin, for: group) },
                 onUngroup: { requestUngroup(group) }
             )
-            ForEach(visible) { session in
+            ForEach(visibleSessions(in: group)) { session in
                 tabItem(for: session)
             }
         }
@@ -350,9 +350,10 @@ struct SessionTabBar: View {
 /// group; right-click for the group's actions, including its Claude login.
 private struct TabGroupChip: View {
     let group: TabGroup
-    let tabCount: Int
-    /// Tabs not on screen because the group is collapsed; their state is summarized on the chip.
-    let hiddenSessions: [TerminalSession]
+    /// The group's tabs; while the group is collapsed, the chip sums up their state.
+    let sessions: [TerminalSession]
+    /// The selected tab is in this group; outlines the chip while the group is collapsed.
+    let containsActive: Bool
     let onToggleCollapsed: () -> Void
     let onNewTab: () -> Void
     let onRename: () -> Void
@@ -377,13 +378,13 @@ private struct TabGroupChip: View {
     /// The most urgent state among the collapsed tabs.
     @ViewBuilder
     private var hiddenStatus: some View {
-        if hiddenSessions.contains(where: { $0.terminalStatus == .waitingForInput }) {
+        if sessions.contains(where: { $0.terminalStatus == .waitingForInput }) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.system(size: 8, weight: .bold))
-        } else if hiddenSessions.contains(where: { $0.terminalStatus == .working }) {
+        } else if sessions.contains(where: { $0.terminalStatus == .working }) {
             TabSpinnerView(color: Self.ink)
                 .frame(width: 8, height: 8)
-        } else if hiddenSessions.contains(where: { $0.hasUnseenUpdate }) {
+        } else if sessions.contains(where: { $0.hasUnseenUpdate }) {
             Circle()
                 .fill(Color(nsColor: .systemBlue))
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
@@ -401,7 +402,7 @@ private struct TabGroupChip: View {
                 .font(.system(size: 10, weight: .bold))
                 .lineLimit(1)
             if group.isCollapsed {
-                Text("\(tabCount)")
+                Text("\(sessions.count)")
                     .font(.system(size: 9, weight: .semibold))
                     .opacity(0.65)
                 hiddenStatus
@@ -414,6 +415,13 @@ private struct TabGroupChip: View {
             RoundedRectangle(cornerRadius: 6)
                 .fill(group.color.color.opacity(isHovering ? 1.0 : 0.9))
         )
+        .overlay {
+            if group.isCollapsed && containsActive {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(Color.white, lineWidth: 2)
+                    .allowsHitTesting(false)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: 6))
         .onHover { isHovering = $0 }
         .onTapGesture(perform: onToggleCollapsed)

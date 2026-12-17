@@ -14,6 +14,9 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private var pendingLinkOpen: DispatchWorkItem?
     /// Long enough for the second click of a double-click to arrive, short enough not to feel slow.
     private static let linkOpenDelay: TimeInterval = 0.25
+    private lazy var promptEditor = PromptEditor(view: self)
+    /// The colored name last looked up under the pointer, so moving along it doesn't search again.
+    private var lookedUpName: (row: Int, columns: Range<Int>)?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -45,14 +48,61 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         // SwiftTerm reports a link on every mouse-up over one, including the end of a
         // drag selection and both halves of a double-click. Remembering the mouse-down
         // lets linkClicked(_:) tell a deliberate click from those.
-        mouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+        mouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .mouseMoved]) { [weak self] event in
             guard let self, let window = self.window, event.window === window else { return event }
+            if event.type == .mouseMoved {
+                self.linkFileName(under: event)
+                return event
+            }
+            if event.type == .leftMouseUp {
+                self.handleMouseUp(event)
+                return event
+            }
             self.pendingLinkOpen?.cancel()
             self.pendingLinkOpen = nil
             // Monitors run before the window handles the click, so this is still the
             // state from before it.
             self.lastMouseDown = (event.locationInWindow, window.isKeyWindow)
+            self.lookedUpName = nil
+            self.linkFileName(under: event)
             return event
+        }
+    }
+
+    /// Turns a colored file or folder name under the pointer into a link, before the view
+    /// handles the event and looks for one.
+    private func linkFileName(under event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        let cell = caretFrame.size
+        guard bounds.contains(point), cell.width > 0, cell.height > 0 else { return }
+        let terminal = getTerminal()
+        let column = Int(point.x / cell.width)
+        let row = Int((frame.height - point.y) / cell.height) + terminal.buffer.yDisp + linesTop()
+        if let last = lookedUpName, last.row == row, last.columns.contains(column) { return }
+        lookedUpName = FileNameLinks.link(row: row, column: column, in: terminal, directory: workingDirectory)
+            .map { (row, $0) }
+    }
+
+    private var workingDirectory: String? {
+        sessionId.flatMap { id in SessionStore.shared.sessions.first { $0.id == id }?.workingDirectory }
+    }
+
+    /// Clicks in the prompt place the cursor there (once) or select all of it (three times).
+    /// Double-clicking a word and dragging are selected by SwiftTerm itself.
+    private func handleMouseUp(_ event: NSEvent) {
+        guard let down = lastMouseDown, down.windowWasKey,
+              hypot(event.locationInWindow.x - down.location.x, event.locationInWindow.y - down.location.y) < 4,
+              event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty,
+              bounds.contains(convert(event.locationInWindow, from: nil)),
+              window?.firstResponder === self else { return }
+        // After the view has handled the event itself, so it's known whether this was a link.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.pendingLinkOpen == nil else { return }
+            switch event.clickCount {
+            case 1: self.promptEditor.click(event)
+            case 3: self.promptEditor.tripleClick(event)
+            default: break
+            }
         }
     }
 
@@ -63,9 +113,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     /// dragging, in a panel that already had the focus. It waits a moment first, so
     /// double-clicking a word inside a path selects the word instead of opening it.
     func linkClicked(_ link: String) {
-        let directory = sessionId.flatMap { id in
-            SessionStore.shared.sessions.first { $0.id == id }?.workingDirectory
-        }
+        let directory = workingDirectory
         let event = NSApp.currentEvent
         if (event?.modifierFlags ?? NSEvent.modifierFlags).contains(.command) {
             LinkOpener.open(link, relativeTo: directory, commandClick: true, in: self)
@@ -76,6 +124,8 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
               let down = lastMouseDown, down.windowWasKey else { return }
         let moved = hypot(event.locationInWindow.x - down.location.x, event.locationInWindow.y - down.location.y)
         guard moved < 4 else { return }
+        // In text being edited a click places the cursor (see handleMouseUp).
+        guard !promptEditor.isOverPromptText(event) else { return }
 
         pendingLinkOpen?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -93,6 +143,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     /// never set on macOS and isn't public), so while this is false the view is
     /// put back on the same text after each chunk of output.
     private var followsOutput = true
+    var isFollowingOutput: Bool { followsOutput }
     private var isFeeding = false
     /// Index of the first line still held in the scrollback, i.e. how many lines
     /// have been dropped off the top so far. Mirrors SwiftTerm's internal
@@ -257,40 +308,118 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private func installArrowKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self, self.window?.firstResponder === self else { return event }
-
-            // Typing counts as using the tab; Cmd shortcuts (copy, new tab, ...) don't.
-            // Paste is recorded in paste(_:).
-            if !event.modifierFlags.contains(.command) {
-                self.recordUse()
-                // Typing means you're back at the prompt; Page Up/Down, Home and End don't.
-                if !self.followsOutput, ![116, 121, 115, 119].contains(event.keyCode) {
-                    self.jumpToBottom()
-                }
-            }
-
-            let arrowCode: String?
-            switch event.keyCode {
-            case 126: arrowCode = "A" // Up
-            case 125: arrowCode = "B" // Down
-            case 124: arrowCode = "C" // Right
-            case 123: arrowCode = "D" // Left
-            default: arrowCode = nil
-            }
-
-            guard let code = arrowCode else { return event }
-
-            let mods = event.modifierFlags.intersection([.shift, .option, .control])
-            if mods.isEmpty {
-                self.send(txt: "\u{1b}[\(code)")
-            } else {
-                var modifier = 1
-                if mods.contains(.shift) { modifier += 1 }
-                if mods.contains(.option) { modifier += 2 }
-                if mods.contains(.control) { modifier += 4 }
-                self.send(txt: "\u{1b}[1;\(modifier)\(code)")
-            }
-            return nil // consume the event
+            return self.handleKeyDown(event)
         }
+    }
+
+    /// Returns the event if the terminal should handle it as usual, nil if it's dealt with.
+    private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+        if promptEditor.isBusy {
+            promptEditor.hold(event)
+            return nil
+        }
+
+        // Typing counts as using the tab; Cmd shortcuts (copy, new tab, ...) don't.
+        // Paste is recorded in paste(_:).
+        if !event.modifierFlags.contains(.command) {
+            recordUse()
+            // Typing means you're back at the prompt; Page Up/Down, Home and End don't.
+            if !followsOutput, ![116, 121, 115, 119].contains(event.keyCode) {
+                jumpToBottom()
+            }
+        }
+
+        if handleUndo(event) || handlePromptEditing(event) { return nil }
+
+        let arrowCode: String?
+        switch event.keyCode {
+        case 126: arrowCode = "A" // Up
+        case 125: arrowCode = "B" // Down
+        case 124: arrowCode = "C" // Right
+        case 123: arrowCode = "D" // Left
+        default: arrowCode = nil
+        }
+
+        guard let code = arrowCode else { return event }
+
+        let mods = event.modifierFlags.intersection([.shift, .option, .control])
+        if mods.isEmpty {
+            send(txt: "\u{1b}[\(code)")
+        } else {
+            var modifier = 1
+            if mods.contains(.shift) { modifier += 1 }
+            if mods.contains(.option) { modifier += 2 }
+            if mods.contains(.control) { modifier += 4 }
+            send(txt: "\u{1b}[1;\(modifier)\(code)")
+        }
+        return nil // consume the event
+    }
+
+    /// A key that was typed while the prompt was being edited, now that it's its turn.
+    func replay(_ event: NSEvent) {
+        guard let event = handleKeyDown(event) else { return }
+        if event.modifierFlags.contains(.command),
+           window?.performKeyEquivalent(with: event) == true || NSApp.mainMenu?.performKeyEquivalent(with: event) == true {
+            return
+        }
+        keyDown(with: event)
+    }
+
+    /// The keys that make the prompt work like a text field (see `PromptEditor`).
+    private func handlePromptEditing(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+
+        if modifiers == .command {
+            switch (key, event.keyCode) {
+            case ("a", _):
+                return promptEditor.selectAll()
+            case ("x", _) where promptEditor.hasSelection:
+                copy(self)
+                promptEditor.deleteSelection()
+            case (_, 51) where promptEditor.hasSelection:
+                promptEditor.deleteSelection()
+            case (_, 51):
+                send(txt: "\u{15}") // Ctrl+U, delete to the start of the line
+            case (_, 123):
+                send(txt: "\u{01}") // Ctrl+A, start of line
+            case (_, 124):
+                send(txt: "\u{05}") // Ctrl+E, end of line
+            default:
+                return false
+            }
+            recordUse()
+            return true
+        }
+
+        guard selectionActive, modifiers.isDisjoint(with: [.command, .control]), promptEditor.hasSelection else { return false }
+        switch event.keyCode {
+        case 51, 117: // Backspace, forward delete
+            promptEditor.deleteSelection()
+            return true
+        case 123 where modifiers.isEmpty, 124 where modifiers.isEmpty: // Left, right
+            promptEditor.collapseSelection(toStart: event.keyCode == 123)
+            return true
+        default:
+            // Typing replaces the selection. Function keys, Return, Tab and Esc don't count;
+            // a dead key (´, ¨) has no characters yet but does.
+            let scalar = event.characters?.unicodeScalars.first
+            guard scalar.map({ $0.value >= 32 && !(0xF700...0xF8FF).contains($0.value) }) ?? true else { return false }
+            promptEditor.deleteSelection { [weak self] in self?.keyDown(with: event) }
+            return true
+        }
+    }
+
+    /// Cmd+Z. The text being edited belongs to the program in the terminal, so undo is
+    /// that program's job: send Ctrl+_, which is undo in Claude Code, zsh, bash and other
+    /// readline prompts. They treat a paste as one edit, so one press takes all of it back.
+    private func handleUndo(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+              event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
+        recordUse()
+        if !followsOutput { jumpToBottom() }
+        send(txt: "\u{1f}")
+        return true
     }
 
     private func recordUse() {
@@ -300,7 +429,8 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
 
     override func paste(_ sender: Any) {
         recordUse()
-        super.paste(sender)
+        // Replaces the selected part of the prompt, if there is one.
+        promptEditor.deleteSelection { super.paste(sender) }
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {

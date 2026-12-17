@@ -315,6 +315,7 @@ class SessionStore {
         if let index = sessions.firstIndex(where: { $0.id == id }) {
             sessions[index].hasBeenSelected = true
             let session = sessions[index]
+            expandGroup(session.groupId)
             // Auto-start if it's a plain terminal (no project) or the project is open in Xcode
             if session.projectPath == nil || activeXcodeProjects.contains(session.projectName) {
                 startSessionIfNeeded(id)
@@ -350,6 +351,7 @@ class SessionStore {
         )
         sessions.append(session)
         normalizeSessionOrder()
+        expandGroup(session.groupId)
         activeSessionId = session.id
         Log.info("Created quick terminal session", category: "session")
         persistSessions()
@@ -471,6 +473,12 @@ class SessionStore {
         guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
         groups[index].isCollapsed.toggle()
         persistSessions()
+    }
+
+    /// Shows a tab the user just picked or created, if its group is collapsed.
+    private func expandGroup(_ id: UUID?) {
+        guard let index = groups.firstIndex(where: { $0.id == id }), groups[index].isCollapsed else { return }
+        groups[index].isCollapsed = false
     }
 
     /// Switches a group between its own Claude login and the default one, restarting
