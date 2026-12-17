@@ -461,6 +461,33 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
 
     private var terminals: [UUID: LocalProcessTerminalView] = [:]
 
+    /// Terminals that were started with a claude command that hasn't been seen running yet,
+    /// with the time they started.
+    private var awaitingClaude: [UUID: Date] = [:]
+    /// How long to wait for that claude before concluding it isn't running. Generous: a slow
+    /// shell profile, or a folder trust or login question, can come first.
+    private static let claudeStartGrace: TimeInterval = 60
+
+    enum ClaudeState {
+        case running(ClaudeSessionRecord)
+        case notRunning
+        /// No terminal yet, or its claude is still starting.
+        case unknown
+    }
+
+    /// Which Claude Code conversation is open in a tab's terminal.
+    func claudeState(for sessionId: UUID, configDir: String?) -> ClaudeState {
+        guard let process = terminals[sessionId]?.process else { return .unknown }
+        if process.running, let record = ClaudeSessionTracker.current(ptyDescriptor: process.childfd, configDir: configDir) {
+            awaitingClaude[sessionId] = nil
+            return .running(record)
+        }
+        if let started = awaitingClaude[sessionId], Date().timeIntervalSince(started) < Self.claudeStartGrace {
+            return .unknown
+        }
+        return .notRunning
+    }
+
     /// Whether a shell is currently running for this session.
     func hasTerminal(for sessionId: UUID) -> Bool {
         terminals[sessionId] != nil
@@ -468,7 +495,8 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
 
     /// - Parameter claudeConfigDir: Claude Code config directory for this tab's group
     ///   (its own login), or nil for the default one. Fixed for the life of the shell.
-    func terminal(for sessionId: UUID, workingDirectory: String, launchClaude: Bool = true, claudeConfigDir: String? = nil) -> LocalProcessTerminalView {
+    /// - Parameter claudeSession: The conversation that was open in this tab, to be resumed.
+    func terminal(for sessionId: UUID, workingDirectory: String, launchClaude: Bool = true, claudeConfigDir: String? = nil, claudeSession: ClaudeSessionRecord? = nil) -> LocalProcessTerminalView {
         if let existing = terminals[sessionId] {
             return existing
         }
@@ -505,20 +533,30 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
             execName: "-" + (shell as NSString).lastPathComponent
         )
 
-        // Fall back to home if the persisted directory is empty or has since disappeared.
+        let resumed = SettingsManager.shared.claudeIntegrationEnabled ? claudeSession : nil
         var directory = workingDirectory
+        if let resumed, FileManager.default.fileExists(atPath: resumed.directory) {
+            directory = resumed.directory
+        }
+        // Fall back to home if the persisted directory is empty or has since disappeared.
         if directory.isEmpty || !FileManager.default.fileExists(atPath: directory) {
             Log.warning("Working directory '\(directory)' for session \(sessionId) is unavailable, using home", category: "terminal")
             directory = NSHomeDirectory()
         }
 
-        // cd to working directory, launch claude only if CLAUDE.md exists and integration is enabled
+        // cd to working directory, then resume the tab's conversation. Without one, launch
+        // claude only if CLAUDE.md exists and integration is enabled.
         let escapedDir = shellEscape(directory)
         let hasClaude = launchClaude && SettingsManager.shared.claudeIntegrationEnabled && FileManager.default.fileExists(atPath: (directory as NSString).appendingPathComponent("CLAUDE.md"))
         // Report once right after the cd: when claude launches in the same command
         // line, no prompt (and so no precmd) is shown until claude exits.
         var command = cwdReportingHook(for: shell) + "cd \(escapedDir) && __notchy_cwd 2>/dev/null; clear"
-        if hasClaude {
+        if let resumed {
+            let launch = ClaudeSessionTracker.launchCommand(for: resumed, configDir: claudeConfigDir)
+            Log.info("Session \(sessionId) had claude open, running: \(launch)", category: "terminal")
+            command += " && \(launch)"
+            awaitingClaude[sessionId] = Date()
+        } else if hasClaude {
             command += " && claude"
         }
         terminal.send(txt: command + "\r")
@@ -604,6 +642,7 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
             }
         }
         terminals.removeValue(forKey: sessionId)
+        awaitingClaude.removeValue(forKey: sessionId)
     }
 
     private func buildEnvironment(claudeConfigDir: String?) -> [String] {

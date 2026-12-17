@@ -34,6 +34,9 @@ struct TerminalSession: Identifiable {
     var hasUnseenUpdate = false
     /// The tab group this tab belongs to, or nil when it isn't in one.
     var groupId: UUID?
+    /// The Claude Code conversation open in this tab, resumed when its terminal next
+    /// starts. Nil when claude isn't running in it.
+    var claudeSession: ClaudeSessionRecord?
 
     init(projectName: String, projectPath: String? = nil, workingDirectory: String? = nil, started: Bool = false, groupId: UUID? = nil) {
         self.id = UUID()
@@ -61,6 +64,7 @@ struct TerminalSession: Identifiable {
         self.createdAt = Date()
         self.lastUsedAt = persisted.lastUsedAt
         self.groupId = persisted.groupId
+        self.claudeSession = persisted.claudeSession
     }
 }
 
@@ -74,6 +78,8 @@ struct PersistedSession: Codable {
     let lastUsedAt: Date?
     /// Optional so sessions saved before tab groups existed still decode.
     var groupId: UUID? = nil
+    /// Optional so sessions saved before conversations were remembered still decode.
+    var claudeSession: ClaudeSessionRecord? = nil
 }
 
 /// A named, colored run of tabs in the tab bar, like a browser tab group.

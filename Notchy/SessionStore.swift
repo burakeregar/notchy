@@ -74,6 +74,10 @@ class SessionStore {
     private var pollingTimer: Timer?
     private static let pollingInterval: TimeInterval = 5
 
+    /// Timer that keeps each tab's `claudeSession` current
+    private var claudeSessionTimer: Timer?
+    private static let claudeSessionInterval: TimeInterval = 5
+
     var activeSession: TerminalSession? {
         sessions.first { $0.id == activeSessionId }
     }
@@ -98,6 +102,9 @@ class SessionStore {
     init() {
         restoreSessions()
         updatePollingTimer()
+        claudeSessionTimer = Timer.scheduledTimer(withTimeInterval: Self.claudeSessionInterval, repeats: true) { [weak self] _ in
+            self?.updateClaudeSessions()
+        }
     }
 
     // MARK: - Session Persistence
@@ -127,7 +134,7 @@ class SessionStore {
     }
 
     private func persistSessions() {
-        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory, lastUsedAt: $0.lastUsedAt, groupId: $0.groupId) }
+        let persisted = sessions.map { PersistedSession(id: $0.id, projectName: $0.projectName, projectPath: $0.projectPath, workingDirectory: $0.workingDirectory, lastUsedAt: $0.lastUsedAt, groupId: $0.groupId, claudeSession: $0.claudeSession) }
         if let data = try? JSONEncoder().encode(persisted) {
             UserDefaults.standard.set(data, forKey: Self.sessionsKey)
         }
@@ -147,6 +154,31 @@ class SessionStore {
         Log.debug("\(sessions[index].projectName) cwd -> \(directory)", category: "terminal")
         sessions[index].workingDirectory = directory
         persistSessions()
+    }
+
+    // MARK: - Claude conversations
+
+    /// Records which Claude Code conversation is open in each running tab, so the tab can
+    /// resume it after Notchy or the Mac restarts. Tabs whose terminal hasn't been started
+    /// since launch keep what was saved for them.
+    /// - Parameter isQuitting: Only pick up changes; a claude that is already gone may have
+    ///   been ended by the same shutdown, so its conversation is kept.
+    func updateClaudeSessions(isQuitting: Bool = false) {
+        var changed = false
+        for index in sessions.indices {
+            let session = sessions[index]
+            let record: ClaudeSessionRecord?
+            switch TerminalManager.shared.claudeState(for: session.id, configDir: claudeConfigDir(for: session)) {
+            case .running(let found): record = found
+            case .notRunning where !isQuitting: record = nil
+            case .notRunning, .unknown: continue
+            }
+            guard session.claudeSession != record else { continue }
+            sessions[index].claudeSession = record
+            Log.info("\(session.projectName) claude session -> \(record?.sessionId.uuidString.lowercased() ?? "none")", category: "session")
+            changed = true
+        }
+        if changed { persistSessions() }
     }
 
     // MARK: - Usage tracking

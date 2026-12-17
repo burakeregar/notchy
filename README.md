@@ -12,6 +12,7 @@ This is a fork of [adamlyttleapps/notchy](https://github.com/adamlyttleapps/notc
 - **Xcode project detection** — automatically discovers open Xcode projects and `cd`s into them
 - **Multi-session tabs** — run multiple Claude Code sessions side by side; drag tabs to reorder them, and the tab bar scrolls when there are more than fit
 - **Tabs remember where you were** — restored tabs reopen in the directory you last `cd`'d into
+- **Claude conversations resume** — if Claude Code was open in a tab when Notchy or the Mac restarted, opening the tab resumes that conversation, with `--dangerously-skip-permissions` if you had started it that way. Exit Claude first and the tab reopens as a plain terminal (or starts a new Claude session, for an Xcode project with a `CLAUDE.md`)
 - **Tab groups with separate Claude logins** — group tabs under a colored label like browser tab groups (right-click a tab → Move to Group, or right-click +). A group can have its own Claude Code account: its tabs run with their own `CLAUDE_CONFIG_DIR` under `~/.claude-notchy/`, while settings, MCP servers, trusted folders, skills, plugins and conversation history stay shared with your main account. Click a group's label to collapse it; right-click it to rename, recolor, switch its login or ungroup
 - **Finished-in-the-background dot** — a tab where Claude stopped working while you were on another tab shows a blue dot until you open it
 - **Recently used tabs** — tabs you've typed into in the last 24 hours are tinted green, and the menu bar menu lists sessions by when you last used them (with a "Used 2 hours ago" note), so it's easy to pick up where you left off
@@ -41,7 +42,7 @@ Each separate login lives in a folder under `~/.claude-notchy/`, which also work
 
 ## Changes in this fork
 
-Added since forking: tab groups with separate Claude logins, clickable paths and links, smart copy, the full size button, recently used tabs, the finished-in-the-background dot, draggable tabs and a scrolling tab bar, scroll position that holds while output streams, tabs that reopen in their last directory, crash and activity logs, the keep-awake menu, and the install script.
+Added since forking: tab groups with separate Claude logins, clickable paths and links, smart copy, the full size button, recently used tabs, the finished-in-the-background dot, draggable tabs and a scrolling tab bar, scroll position that holds while output streams, tabs that reopen in their last directory and resume their Claude conversation, crash and activity logs, the keep-awake menu, and the install script.
 
 Fixed since forking:
 
@@ -53,6 +54,7 @@ Fixed since forking:
 - **"Transcript saving is off" and broken `claude --resume`** — when Notchy was started from inside a Claude Code session, its tabs inherited that session's variables; they are now removed
 - **Many tabs pushing the panel off screen** — the tab bar scrolls instead, and a wide panel opened from the menu bar icon stays on screen
 - **Clicking a file path showing "The application can't be opened. -50"** — paths are now opened by Notchy itself
+- **Permissions lost after every install** — the install script now signs the app with a certificate instead of ad hoc
 - **Closing a tab** — now ends its shell right away
 - **A stale copy of the app in Spotlight** — the prebuilt app checked in upstream is gone; `scripts/install.sh` builds outside Spotlight's index and removes the previous build first
 
@@ -75,7 +77,7 @@ To build a Release copy, install it to `/Applications` and relaunch it:
 scripts/install.sh              # add --no-launch to skip relaunching
 ```
 
-The app is ad-hoc signed, so after a fresh install macOS may ask again for Automation (Xcode) and folder access.
+Run it from a terminal outside Notchy, since it quits the running copy. The script signs the app with your Developer ID or Apple Development certificate if you have one, so folder, Automation and Accessibility permissions carry over to the next install. Without a certificate the app is ad-hoc signed and macOS asks again after every install.
 
 ## Dependencies
 

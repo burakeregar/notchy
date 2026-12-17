@@ -29,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        sessionStore.updateClaudeSessions(isQuitting: true)
         KeepAwake.shared.stop()
         CrashReporter.markCleanExit()
     }

@@ -11,6 +11,8 @@ struct TerminalSessionView: NSViewRepresentable {
     var launchClaude: Bool = true
     /// Only read when the terminal is created; a group change restarts the tab (new generation).
     var claudeConfigDir: String?
+    /// Also only read when the terminal is created: the conversation to resume in it.
+    var claudeSession: ClaudeSessionRecord?
     var generation: Int = 0
 
     class Coordinator {
@@ -39,7 +41,7 @@ struct TerminalSessionView: NSViewRepresentable {
     private func attachTerminal(to container: NSView, context: Context) {
         context.coordinator.currentSessionId = sessionId
         context.coordinator.currentGeneration = generation
-        let terminal = TerminalManager.shared.terminal(for: sessionId, workingDirectory: workingDirectory, launchClaude: launchClaude, claudeConfigDir: claudeConfigDir)
+        let terminal = TerminalManager.shared.terminal(for: sessionId, workingDirectory: workingDirectory, launchClaude: launchClaude, claudeConfigDir: claudeConfigDir, claudeSession: claudeSession)
 
         // Remove from previous superview if it was in a different container
         terminal.removeFromSuperview()

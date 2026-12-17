@@ -237,6 +237,7 @@ struct PanelContentView: View {
                             workingDirectory: session.workingDirectory,
                             launchClaude: session.projectPath != nil,
                             claudeConfigDir: sessionStore.claudeConfigDir(for: session),
+                            claudeSession: session.claudeSession,
                             generation: session.generation
                         )
                     } else if session.projectPath != nil && !sessionStore.activeXcodeProjects.contains(session.projectName) {
