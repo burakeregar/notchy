@@ -200,12 +200,7 @@ final class TerminalLinkDelegate: TerminalViewDelegate {
     }
 
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
-        let directory = view?.sessionId.flatMap { id in
-            SessionStore.shared.sessions.first { $0.id == id }?.workingDirectory
-        }
-        // Called from the view's mouseUp, so the current event is the click itself.
-        let commandClick = (NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags).contains(.command)
-        LinkOpener.open(link, relativeTo: directory, commandClick: commandClick, in: view)
+        view?.linkClicked(link)
     }
 
     func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {

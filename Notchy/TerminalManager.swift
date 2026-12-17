@@ -7,6 +7,13 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private var statusDebounceWork: DispatchWorkItem?
     /// Held here because the view only keeps a weak reference to its delegate.
     private var linkDelegate: TerminalLinkDelegate?
+    private var mouseDownMonitor: Any?
+    /// Where the current click began, and whether the panel already had the focus.
+    private var lastMouseDown: (location: NSPoint, windowWasKey: Bool)?
+    /// A plain click on a link, waiting to see that it isn't the first half of a double-click.
+    private var pendingLinkOpen: DispatchWorkItem?
+    /// Long enough for the second click of a double-click to arrive, short enough not to feel slow.
+    private static let linkOpenDelay: TimeInterval = 0.25
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -31,6 +38,52 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         let delegate = TerminalLinkDelegate(view: self)
         linkDelegate = delegate
         terminalDelegate = delegate
+        // SwiftTerm's default (.hoverWithModifier) only lets links be clicked while
+        // Command is held. With .hover a plain click reaches linkClicked(_:) too, and
+        // the link under the pointer is underlined.
+        linkHighlightMode = .hover
+        // SwiftTerm reports a link on every mouse-up over one, including the end of a
+        // drag selection and both halves of a double-click. Remembering the mouse-down
+        // lets linkClicked(_:) tell a deliberate click from those.
+        mouseDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
+            guard let self, let window = self.window, event.window === window else { return event }
+            self.pendingLinkOpen?.cancel()
+            self.pendingLinkOpen = nil
+            // Monitors run before the window handles the click, so this is still the
+            // state from before it.
+            self.lastMouseDown = (event.locationInWindow, window.isKeyWindow)
+            return event
+        }
+    }
+
+    /// Called for every mouse-up over a link or file path.
+    ///
+    /// Command-click acts at once (show in Finder, or pick a browser). A plain click
+    /// opens the link only when it is clearly meant as one: a single click, without
+    /// dragging, in a panel that already had the focus. It waits a moment first, so
+    /// double-clicking a word inside a path selects the word instead of opening it.
+    func linkClicked(_ link: String) {
+        let directory = sessionId.flatMap { id in
+            SessionStore.shared.sessions.first { $0.id == id }?.workingDirectory
+        }
+        let event = NSApp.currentEvent
+        if (event?.modifierFlags ?? NSEvent.modifierFlags).contains(.command) {
+            LinkOpener.open(link, relativeTo: directory, commandClick: true, in: self)
+            return
+        }
+
+        guard let event, event.type == .leftMouseUp, event.clickCount == 1,
+              let down = lastMouseDown, down.windowWasKey else { return }
+        let moved = hypot(event.locationInWindow.x - down.location.x, event.locationInWindow.y - down.location.y)
+        guard moved < 4 else { return }
+
+        pendingLinkOpen?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingLinkOpen = nil
+            LinkOpener.open(link, relativeTo: directory)
+        }
+        pendingLinkOpen = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.linkOpenDelay, execute: work)
     }
 
     // MARK: - Keep the reading position while output streams
@@ -143,6 +196,10 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         if let monitor = keyMonitor {
             NSEvent.removeMonitor(monitor)
         }
+        if let monitor = mouseDownMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        pendingLinkOpen?.cancel()
         NotificationCenter.default.removeObserver(self)
     }
 
