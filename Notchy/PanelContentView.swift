@@ -100,6 +100,32 @@ struct PanelContentView: View {
                             .frame(height: 200)
                     )
 
+                if let status = KeepAwake.shared.statusDescription {
+                    // Re-evaluated regularly so the time left counts down.
+                    TimelineView(.periodic(from: .now, by: 20)) { context in
+                        let remaining = KeepAwake.shared.remainingDescription(now: context.date)
+                        Menu {
+                            Text("Keeping the Mac awake \(status)" + (remaining.map { " (\($0) left)" } ?? ""))
+                            Button("Stop") { KeepAwake.shared.stop() }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "cup.and.saucer.fill")
+                                    .font(.system(size: 11, weight: .medium))
+                                if let remaining {
+                                    Text(remaining)
+                                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                }
+                            }
+                            .foregroundColor(.orange.opacity(foregroundOpacity))
+                        }
+                        .menuStyle(.borderlessButton)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .help("Keeping the Mac awake \(status)" + (remaining.map { ", \($0) left" } ?? "") + ". Click to stop.")
+                    }
+                    .padding(.trailing, -4)
+                }
+
                 Button(action: { onFullSize?() }) {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.system(size: 11, weight: .medium))

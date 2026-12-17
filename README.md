@@ -17,6 +17,7 @@ This is a fork of [adamlyttleapps/notchy](https://github.com/adamlyttleapps/notc
 - **Recently used tabs** — tabs you've typed into in the last 24 hours are tinted green, and the menu bar menu lists sessions by when you last used them (with a "Used 2 hours ago" note), so it's easy to pick up where you left off
 - **Full size button** — the button next to + resizes the panel to nearly the full screen width and most of its height; press it again to go back. You can still resize the panel by hand
 - **Live status in the notch** — animated pill shows whether Claude is working, waiting, or done
+- **Keep Mac awake** — "Keep Mac Awake" in the menu bar menu runs `caffeinate -di` in the background until you stop it, or for 1, 3 or 5 hours. A cup icon in the panel shows while it's on, with the time left on a timed run (click it to stop), and it ends when Notchy quits
 - **Git checkpoints** — Cmd+S to snapshot your project before Claude makes changes
 - **Smart copy** — Claude Code hard-wraps its output to the terminal width, so copied paragraphs normally paste with line breaks mid-sentence. Cmd+C on such a selection copies a cleaned-up version instead and shows it in an editable card (switch between Cleaned and Original; Esc to close). The clipboard always holds whatever the card shows
 - **Selections that stick** — text stays selected while Claude is printing output, so you can copy mid-response
@@ -40,7 +41,7 @@ Each separate login lives in a folder under `~/.claude-notchy/`, which also work
 
 ## Changes in this fork
 
-Added since forking: tab groups with separate Claude logins, clickable paths and links, smart copy, the full size button, recently used tabs, the finished-in-the-background dot, draggable tabs and a scrolling tab bar, scroll position that holds while output streams, tabs that reopen in their last directory, crash and activity logs, and the install script.
+Added since forking: tab groups with separate Claude logins, clickable paths and links, smart copy, the full size button, recently used tabs, the finished-in-the-background dot, draggable tabs and a scrolling tab bar, scroll position that holds while output streams, tabs that reopen in their last directory, crash and activity logs, the keep-awake menu, and the install script.
 
 Fixed since forking:
 

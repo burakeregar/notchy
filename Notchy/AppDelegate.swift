@@ -29,6 +29,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        KeepAwake.shared.stop()
         CrashReporter.markCleanExit()
     }
 
@@ -235,6 +236,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        menu.addItem(keepAwakeMenuItem())
+
+        menu.addItem(.separator())
+
         let settingsItem = NSMenuItem(
             title: "Settings\u{2026}",
             action: #selector(openSettings),
@@ -263,6 +268,50 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+    }
+
+    /// "Keep Mac Awake" with its durations; shows what is running and a way to stop it.
+    private func keepAwakeMenuItem() -> NSMenuItem {
+        let keepAwake = KeepAwake.shared
+        let submenu = NSMenu()
+
+        if let status = keepAwake.statusDescription {
+            let remaining = keepAwake.remainingDescription().map { " (\($0) left)" } ?? ""
+            let statusItem = NSMenuItem(title: "Awake \(status)\(remaining)", action: nil, keyEquivalent: "")
+            statusItem.isEnabled = false
+            submenu.addItem(statusItem)
+            let stopItem = NSMenuItem(title: "Stop", action: #selector(stopKeepingAwake), keyEquivalent: "")
+            stopItem.target = self
+            submenu.addItem(stopItem)
+            submenu.addItem(.separator())
+        }
+
+        let choices: [(title: String, hours: Int)] = [("Until Stopped", 0), ("For 1 Hour", 1), ("For 3 Hours", 3), ("For 5 Hours", 5)]
+        for choice in choices {
+            let item = NSMenuItem(title: choice.title, action: #selector(keepAwake(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = choice.hours
+            let duration: KeepAwake.Duration = choice.hours == 0 ? .untilStopped : .hours(choice.hours)
+            item.state = keepAwake.duration == duration ? .on : .off
+            submenu.addItem(item)
+        }
+
+        let item = NSMenuItem(title: "Keep Mac Awake", action: nil, keyEquivalent: "")
+        item.submenu = submenu
+        item.state = keepAwake.isActive ? .on : .off
+        if let status = keepAwake.statusDescription {
+            item.subtitle = "On \(status)" + (keepAwake.remainingDescription().map { ", \($0) left" } ?? "")
+        }
+        return item
+    }
+
+    /// Choosing a duration (again) starts a fresh run of that length.
+    @objc private func keepAwake(_ sender: NSMenuItem) {
+        KeepAwake.shared.start(sender.tag == 0 ? .untilStopped : .hours(sender.tag))
+    }
+
+    @objc private func stopKeepingAwake() {
+        KeepAwake.shared.stop()
     }
 
     /// Green dot marking sessions used in the last 24 hours, matching the tab tint.

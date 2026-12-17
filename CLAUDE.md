@@ -51,6 +51,8 @@ Notchy is a macOS menu bar app that provides a floating terminal panel anchored 
 
 **Diagnostics**: `Diagnostics.swift` holds `Log` (unified log + rotating file at `~/Library/Logs/Notchy/notchy.log`) and `CrashReporter`. The reporter installs async-signal-safe handlers for fatal signals and an uncaught-exception handler that write a backtrace to `~/Library/Logs/Notchy/crashes/`, redirects stderr to `stderr.log` when no debugger is attached (captures Swift runtime trap messages), and keeps a `session.json` marker so the next launch can detect an unclean exit and copy the matching macOS `.ips` report into the crashes folder. "Open Logs Folder" in the status item menu reveals it. Use `Log.info/warning/error(_, category:)` for breadcrumbs.
 
+**Keep awake**: `KeepAwake` (singleton, `@Observable`) runs `/usr/bin/caffeinate -di -w <Notchy pid>` as a background `Process`, with `-t` for the timed options (1, 3 and 5 hours); the status item menu's "Keep Mac Awake" submenu starts and stops it, and the panel's top bar shows a cup, with the time left on a timed run, while it runs. `-w` makes caffeinate exit with Notchy, so it never survives a quit or crash. This is separate from the automatic `SessionStore` sleep prevention while Claude works.
+
 **Hover behavior**: `AppDelegate` manages a dual interaction model — notch hover opens the panel with mouse-tracking that auto-hides when the cursor leaves, while status item click opens normally with resign-key hiding. The backtick key (keyCode 50) is a global hotkey to toggle the panel.
 
 ## Dependencies
