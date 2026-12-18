@@ -66,7 +66,41 @@ enum LinkOpener {
                 return .file(full)
             }
         }
+        for candidate in pathCandidates(for: path) {
+            var full = (candidate as NSString).expandingTildeInPath
+            if !full.hasPrefix("/") {
+                guard let directory else { continue }
+                full = (directory as NSString).appendingPathComponent(full)
+            }
+            if let match = shortenedNameMatch(full) {
+                return .file(match)
+            }
+        }
         return nil
+    }
+
+    /// Claude shortens long file names when it mentions them, as in `client_secret_5359-…json`,
+    /// `-....json` or `-*.json`. This finds the file such a name stands for: the one in its
+    /// folder that starts and ends the same way, or the newest if several do.
+    static func shortenedNameMatch(_ path: String) -> String? {
+        let folder = ((path as NSString).deletingLastPathComponent as NSString).standardizingPath
+        let name = (path as NSString).lastPathComponent
+        guard let gap = ["…", "...", "*"].lazy.compactMap({ name.range(of: $0) }).first else { return nil }
+        let prefix = String(name[..<gap.lowerBound])
+        // In "x-....json" the first three dots are the gap, and ".json" is what follows.
+        let suffix = String(name[gap.upperBound...])
+        // Too little left to tell one file from another.
+        guard prefix.count + suffix.count >= 4, !suffix.contains("/"),
+              let entries = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return nil }
+        let matches = entries.filter {
+            $0.count > prefix.count + suffix.count && $0.hasPrefix(prefix) && $0.hasSuffix(suffix)
+        }
+        func modified(_ entry: String) -> Date {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: (folder as NSString).appendingPathComponent(entry))
+            return attributes?[.modificationDate] as? Date ?? .distantPast
+        }
+        guard let newest = matches.max(by: { modified($0) < modified($1) }) else { return nil }
+        return (folder as NSString).appendingPathComponent(newest)
     }
 
     /// The path as written, then without what often trails a path in program output:
