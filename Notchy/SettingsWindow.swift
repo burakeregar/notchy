@@ -5,19 +5,26 @@ enum SettingsTab: String, CaseIterable {
     case about = "About"
     case general = "General"
     case integrations = "Integrations"
+    case remote = "Remote"
 
     var icon: String {
         switch self {
         case .general: return "gearshape"
         case .integrations: return "puzzlepiece"
+        case .remote: return "iphone.radiowaves.left.and.right"
         case .about: return "info.circle"
         }
     }
 }
 
 struct SettingsContentView: View {
-    @State private var selectedTab: SettingsTab = .about
+    @State private var selectedTab: SettingsTab
     var onShowNotchChanged: ((Bool) -> Void)?
+
+    init(initialTab: SettingsTab = .about, onShowNotchChanged: ((Bool) -> Void)? = nil) {
+        _selectedTab = State(initialValue: initialTab)
+        self.onShowNotchChanged = onShowNotchChanged
+    }
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -32,8 +39,15 @@ struct SettingsContentView: View {
             IntegrationsTab()
                 .tabItem { Label(SettingsTab.integrations.rawValue, systemImage: SettingsTab.integrations.icon) }
                 .tag(SettingsTab.integrations)
+
+            RemoteSettingsTab()
+                .tabItem { Label(SettingsTab.remote.rawValue, systemImage: SettingsTab.remote.icon) }
+                .tag(SettingsTab.remote)
         }
-        .frame(width: 450, height: 240)
+        .frame(width: selectedTab == .remote ? 600 : 450, height: selectedTab == .remote ? 640 : 240)
+        .onReceive(NotificationCenter.default.publisher(for: .NotchyShowSettingsTab)) { note in
+            if let tab = note.object as? SettingsTab { selectedTab = tab }
+        }
     }
 }
 
@@ -106,7 +120,8 @@ class SettingsWindowController {
     static let shared = SettingsWindowController()
     private var window: NSWindow?
 
-    func show(onShowNotchChanged: @escaping (Bool) -> Void) {
+    func show(tab: SettingsTab? = nil, onShowNotchChanged: @escaping (Bool) -> Void) {
+        if let tab { NotificationCenter.default.post(name: .NotchyShowSettingsTab, object: tab) }
         if let existing = window {
             existing.level = .floating
             existing.makeKeyAndOrderFront(nil)
@@ -114,7 +129,7 @@ class SettingsWindowController {
             return
         }
 
-        let content = SettingsContentView(onShowNotchChanged: onShowNotchChanged)
+        let content = SettingsContentView(initialTab: tab ?? .about, onShowNotchChanged: onShowNotchChanged)
         let hostingView = NSHostingView(rootView: content)
 
         let win = NSWindow(
@@ -133,4 +148,9 @@ class SettingsWindowController {
 
         window = win
     }
+}
+
+
+extension Notification.Name {
+    static let NotchyShowSettingsTab = Notification.Name("NotchyShowSettingsTab")
 }

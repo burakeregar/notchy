@@ -26,6 +26,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         installArrowKeyMonitor()
         installJumpToBottomButton()
         installLinkDelegate()
+        installRemoteBanner()
     }
 
     required init?(coder: NSCoder) {
@@ -34,6 +35,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         installArrowKeyMonitor()
         installJumpToBottomButton()
         installLinkDelegate()
+        installRemoteBanner()
     }
 
     /// Routes clicks on links and file paths through `LinkOpener`.
@@ -156,7 +158,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private var knownLinesTop = 0
     private let jumpToBottomButton = NSButton()
 
-    private func linesTop() -> Int {
+    func linesTop() -> Int {
         let terminal = getTerminal()
         if terminal.getScrollInvariantLine(row: knownLinesTop) == nil {
             if terminal.getScrollInvariantLine(row: 0) != nil {
@@ -239,6 +241,75 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         positionJumpToBottomButton()
+        positionRemoteBanner()
+        // SwiftTerm fits the grid to the frame; while a phone controls the size, put its grid back.
+        if let grid = remoteGrid, grid.cols != getTerminal().cols || grid.rows != getTerminal().rows {
+            applyRemoteGrid()
+        }
+    }
+
+    // MARK: - Remote control (see Remote/NotchyRemoteHost.swift)
+
+    /// The grid a remote client has set, or nil when the view's frame decides the size.
+    var remoteGrid: (cols: Int, rows: Int)? {
+        didSet { applyRemoteGrid() }
+    }
+    /// Name of the device controlling the size, for the banner.
+    var remoteControllerName: String? {
+        didSet { updateRemoteBanner() }
+    }
+    private let remoteBanner = NSButton()
+
+    private func applyRemoteGrid() {
+        if let grid = remoteGrid {
+            let terminal = getTerminal()
+            guard grid.cols != terminal.cols || grid.rows != terminal.rows else { return }
+            terminal.resize(cols: grid.cols, rows: grid.rows)
+            // Tells the PTY (SIGWINCH) and TerminalManager, like a frame change does.
+            sizeChanged(source: terminal)
+            needsDisplay = true
+        } else {
+            // Let SwiftTerm fit the grid to the frame again.
+            super.setFrameSize(frame.size)
+            needsDisplay = true
+        }
+    }
+
+    private func installRemoteBanner() {
+        let button = remoteBanner
+        button.bezelStyle = .glass
+        button.controlSize = .small
+        button.font = .systemFont(ofSize: 11, weight: .medium)
+        button.image = NSImage(systemSymbolName: "iphone", accessibilityDescription: nil)
+        button.imagePosition = .imageLeading
+        button.appearance = NSAppearance(named: .darkAqua)
+        button.target = self
+        button.action = #selector(takeBackFromRemote)
+        button.isHidden = true
+        addSubview(button)
+    }
+
+    private func updateRemoteBanner() {
+        if let name = remoteControllerName {
+            remoteBanner.title = "Controlled from \(name) · click to take back"
+            remoteBanner.sizeToFit()
+            remoteBanner.isHidden = false
+        } else {
+            remoteBanner.isHidden = true
+        }
+        positionRemoteBanner()
+    }
+
+    private func positionRemoteBanner() {
+        let size = remoteBanner.frame.size
+        let x = bounds.maxX - size.width - NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay) - 12
+        let y = isFlipped ? bounds.minY + 8 : bounds.maxY - size.height - 8
+        remoteBanner.setFrameOrigin(NSPoint(x: x, y: y))
+    }
+
+    @objc private func takeBackFromRemote() {
+        guard let id = sessionId else { return }
+        RemoteAccess.shared.localInput(in: id)
     }
 
     // MARK: - Find (Cmd+F)
@@ -453,6 +524,8 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private func recordUse() {
         guard let id = sessionId else { return }
         SessionStore.shared.recordUse(of: id)
+        // Someone is typing at the Mac: it takes the size back from a phone.
+        RemoteAccess.shared.localInput(in: id)
     }
 
     override func paste(_ sender: Any) {
@@ -484,7 +557,8 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private func extractAllLines() -> [String]? {
         dispatchPrecondition(condition: .onQueue(.main))
         let terminal = getTerminal()
-        guard terminal.rows >= 20 else { return nil }
+        // A phone in control can make the grid short; the status must keep working then.
+        guard terminal.rows >= 20 || (remoteGrid != nil && terminal.rows >= 8) else { return nil }
         var lineTexts: [String] = []
         lineTexts.reserveCapacity(terminal.rows)
         for row in 0..<terminal.rows {
@@ -529,6 +603,7 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
         syncMouseReporting()
 
         guard let id = sessionId else { return }
+        RemoteAccess.shared.terminalOutput(in: id, bytes: slice)
 
         // Debounce status checks so a burst of output triggers one evaluation.
         // The evaluation stays on the main thread: the buffer read is now a
@@ -730,7 +805,10 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
 
     // MARK: - LocalProcessTerminalViewDelegate
 
-    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {}
+    func sizeChanged(source: LocalProcessTerminalView, newCols: Int, newRows: Int) {
+        guard let id = (source as? ClickThroughTerminalView)?.sessionId else { return }
+        RemoteAccess.shared.terminalResized(in: id)
+    }
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
 
@@ -786,6 +864,9 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         let id = (source as? ClickThroughTerminalView)?.sessionId.map(\.uuidString) ?? "unknown"
         Log.info("Shell process exited for session \(id) with code \(exitCode.map(String.init) ?? "nil")", category: "terminal")
+        if let sessionId = (source as? ClickThroughTerminalView)?.sessionId {
+            RemoteAccess.shared.terminalExited(in: sessionId)
+        }
     }
 
     /// Returns the visible text from a terminal's buffer

@@ -1,0 +1,81 @@
+# Source of truth for NotchyMobile.xcodeproj. After editing, regenerate it from this
+# folder with `xcodegen` (brew install xcodegen). Don't edit the .xcodeproj by hand.
+#
+# The app also compiles ../Notchy/Remote/Shared/RemoteProtocol.swift, the protocol
+# types shared with the Mac app, by path.
+
+name: NotchyMobile
+
+options:
+  bundleIdPrefix: com.eregar
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm.git
+    from: 1.0.0
+
+settings:
+  base:
+    DEVELOPMENT_TEAM: 2Y5BF8JZF6
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: YES
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  NotchyMobile:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: ../Notchy/Remote/Shared/RemoteProtocol.swift
+        group: Shared
+    dependencies:
+      - package: SwiftTerm
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Notchy
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UIUserInterfaceStyle: Dark
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSCameraUsageDescription: Notchy uses the camera to scan the pairing code your Mac shows.
+        NSFaceIDUsageDescription: Notchy uses Face ID to unlock the connection to your Mac.
+        # The optional wake relay (a Raspberry Pi or NAS on the tailnet) may speak plain
+        # HTTP. Tailnet IP addresses aren't covered by ATS; MagicDNS names are.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+          # Plain http on the tailnet only for the optional Wake-on-LAN relay
+          # (scripts/wake-relay.py); Notchy itself is always https. Tailscale encrypts the traffic.
+          NSExceptionDomains:
+            ts.net:
+              NSIncludesSubdomains: true
+              NSExceptionAllowsInsecureHTTPLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.eregar.notchy.remote
+        PRODUCT_NAME: NotchyMobile
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_PREVIEWS: YES

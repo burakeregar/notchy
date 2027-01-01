@@ -23,6 +23,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             setupNotchWindow()
         }
         setupHotkey()
+        RemoteAccess.shared.start()
         // Detect in background so launch isn't blocked
         sessionStore.detectAllXcodeProjectsAsync()
         Log.info("Launch complete (notch: \(settings.showNotch), pinned: \(sessionStore.isPinned), sessions restored: \(sessionStore.sessions.count))", category: "lifecycle")
@@ -31,6 +32,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         sessionStore.updateClaudeSessions(isQuitting: true)
         KeepAwake.shared.stop()
+        RemoteAccess.shared.shutdown()
         CrashReporter.markCleanExit()
     }
 
@@ -238,6 +240,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
 
         menu.addItem(keepAwakeMenuItem())
+        menu.addItem(remoteMenuItem())
 
         menu.addItem(.separator())
 
@@ -269,6 +272,73 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+    }
+
+    /// "Remote Access": state, who is connected, Remote Ready, pairing and the off switch.
+    private func remoteMenuItem() -> NSMenuItem {
+        let access = RemoteAccess.shared
+        let submenu = NSMenu()
+        let state: String
+        switch access.phase {
+        case .off: state = "Off"
+        case .starting: state = "Starting…"
+        case .running: state = "On"
+        case .needsApproval: state = "Needs approval in Tailscale"
+        case .failed: state = "Couldn't turn on"
+        }
+        let stateItem = NSMenuItem(title: "Remote access: \(state)", action: nil, keyEquivalent: "")
+        stateItem.isEnabled = false
+        submenu.addItem(stateItem)
+        let clients = access.server.readyClients.compactMap { $0.device?.name }
+        if !clients.isEmpty {
+            let connected = NSMenuItem(title: "Connected: \(clients.joined(separator: ", "))", action: nil, keyEquivalent: "")
+            connected.isEnabled = false
+            submenu.addItem(connected)
+        }
+        submenu.addItem(.separator())
+        if access.isEnabled {
+            let off = NSMenuItem(title: clients.isEmpty ? "Turn Off" : "Turn Off and Disconnect Everyone", action: #selector(turnRemoteOff), keyEquivalent: "")
+            off.target = self
+            submenu.addItem(off)
+            let pair = NSMenuItem(title: "Pair a Device…", action: #selector(openRemoteSettings), keyEquivalent: "")
+            pair.target = self
+            submenu.addItem(pair)
+        } else {
+            let on = NSMenuItem(title: "Turn On", action: #selector(turnRemoteOn), keyEquivalent: "")
+            on.target = self
+            submenu.addItem(on)
+        }
+        let ready = NSMenuItem(title: "Remote Ready", action: #selector(toggleRemoteReady), keyEquivalent: "")
+        ready.target = self
+        ready.state = RemoteReady.shared.isOn ? .on : .off
+        submenu.addItem(ready)
+        submenu.addItem(.separator())
+        let settings = NSMenuItem(title: "Remote Settings…", action: #selector(openRemoteSettings), keyEquivalent: "")
+        settings.target = self
+        submenu.addItem(settings)
+
+        let item = NSMenuItem(title: clients.isEmpty ? "Remote Access" : "Remote Access (\(clients.count) connected)", action: nil, keyEquivalent: "")
+        item.image = NSImage(systemSymbolName: access.phase == .running ? "iphone.radiowaves.left.and.right" : "iphone.slash", accessibilityDescription: nil)
+        item.submenu = submenu
+        return item
+    }
+
+    @objc private func turnRemoteOn() {
+        Task { await RemoteAccess.shared.setEnabled(true) }
+    }
+
+    @objc private func turnRemoteOff() {
+        RemoteAccess.shared.killSwitch()
+    }
+
+    @objc private func toggleRemoteReady() {
+        RemoteReady.shared.setOn(!RemoteReady.shared.isOn)
+    }
+
+    @objc private func openRemoteSettings() {
+        SettingsWindowController.shared.show(tab: .remote) { [weak self] showNotch in
+            self?.applyShowNotch(showNotch)
+        }
     }
 
     /// "Keep Mac Awake" with its durations; shows what is running and a way to stop it.
@@ -346,13 +416,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettings() {
         SettingsWindowController.shared.show { [weak self] showNotch in
-            guard let self else { return }
-            if showNotch {
-                if self.notchWindow == nil { self.setupNotchWindow() }
-            } else {
-                self.notchWindow?.orderOut(nil)
-                self.notchWindow = nil
-            }
+            self?.applyShowNotch(showNotch)
+        }
+    }
+
+    private func applyShowNotch(_ showNotch: Bool) {
+        if showNotch {
+            if notchWindow == nil { setupNotchWindow() }
+        } else {
+            notchWindow?.orderOut(nil)
+            notchWindow = nil
         }
     }
 

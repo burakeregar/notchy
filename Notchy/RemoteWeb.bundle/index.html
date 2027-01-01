@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0e10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Notchy">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="referrer" content="no-referrer">
+  <title>Notchy</title>
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-180.png">
+  <link rel="stylesheet" href="/static/vendor/xterm.css">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/vendor/xterm.js" defer></script>
+  <script src="/static/vendor/addon-fit.js" defer></script>
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <div id="app">
+    <section id="screen-loading" class="screen center">
+      <p class="muted">Loading…</p>
+    </section>
+
+    <!-- Pairing -->
+    <section id="screen-pair" class="screen scroll" hidden>
+      <div class="pair-card">
+        <h1>Pair this browser</h1>
+        <p id="pair-lead" class="muted">Connect this browser to Notchy on your Mac. You only do this once.</p>
+        <ol class="howto">
+          <li>On the Mac: Notchy → Settings → Remote → <b>Pair a device</b>.<br>
+            <span class="muted">Away from the Mac? Run <code>notchy pair</code> over SSH.</span></li>
+          <li>Open the link it shows (or scan its QR code), or type the code below.</li>
+        </ol>
+        <form id="pair-form" autocomplete="off">
+          <label for="pair-code">Pairing code</label>
+          <input id="pair-code" name="code" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="13" placeholder="XXXXX-XXXXX" required>
+          <label for="pair-name">Name for this device</label>
+          <input id="pair-name" name="deviceName" type="text" autocorrect="off" maxlength="60" required>
+          <button id="pair-submit" type="submit" class="primary">Pair</button>
+          <p id="pair-error" class="error" role="alert" hidden></p>
+          <p id="pair-note" class="muted small" hidden></p>
+          <button id="pair-cancel" type="button" class="link-btn" hidden>Keep the current pairing</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section id="screen-tabs" class="screen" hidden>
+      <header class="bar">
+        <div class="bar-title">
+          <div id="mac-name" class="title-text">Notchy</div>
+          <div class="conn"><i class="dot"></i><span class="conn-text"></span></div>
+        </div>
+        <button id="btn-mac" class="icon-btn" type="button" aria-label="Mac controls">Mac</button>
+        <button id="btn-new" class="icon-btn accent" type="button" aria-label="New tab">+</button>
+      </header>
+      <div id="tabs-banner" class="banner" hidden></div>
+      <main id="tab-list" class="scroll"></main>
+    </section>
+
+    <!-- Terminal -->
+    <section id="screen-term" class="screen" hidden>
+      <header class="bar term-bar">
+        <button id="btn-back" class="icon-btn back" type="button" aria-label="Back to tabs">‹</button>
+        <div class="bar-title">
+          <div id="term-name" class="title-text"></div>
+          <div id="term-status" class="sub"></div>
+        </div>
+        <div class="conn compact"><i class="dot"></i></div>
+      </header>
+      <div id="mode-bar" class="mode-bar">
+        <span id="mode-text"></span>
+        <button id="mode-btn" type="button" class="link-btn"></button>
+      </div>
+      <div id="term-notice" class="notice" hidden></div>
+      <div id="term-scroller" class="term-scroller">
+        <div id="term-host" class="term-host fill"></div>
+      </div>
+      <div id="quick" class="quick" hidden></div>
+      <div id="input-area">
+        <div id="keybar" class="keybar" role="toolbar" aria-label="Terminal keys">
+          <button type="button" data-key="esc">Esc</button>
+          <button type="button" data-key="tab">Tab</button>
+          <button type="button" data-key="stab" aria-label="Shift Tab">⇧Tab</button>
+          <button type="button" data-key="ctrl" class="mod">Ctrl</button>
+          <button type="button" data-key="left" aria-label="Left">←</button>
+          <button type="button" data-key="up" aria-label="Up">↑</button>
+          <button type="button" data-key="down" aria-label="Down">↓</button>
+          <button type="button" data-key="right" aria-label="Right">→</button>
+          <button type="button" data-key="slash">/</button>
+          <button type="button" data-key="ctrlc" aria-label="Control C">^C</button>
+          <button type="button" data-key="paste">Paste</button>
+          <button type="button" data-key="enter" aria-label="Return">⏎</button>
+          <button type="button" data-key="kbd" aria-label="Show or hide the keyboard for the terminal">Kbd</button>
+          <button type="button" data-key="compose" aria-label="Show or hide the compose field">Aa</button>
+        </div>
+        <form id="compose-row" class="compose-row" autocomplete="off">
+          <textarea id="compose" rows="1" enterkeyhint="send" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Message or command"></textarea>
+          <label class="ret" title="Press Return after sending"><input id="send-return" type="checkbox" checked><span>⏎</span></label>
+          <button id="compose-send" type="submit" class="primary small-btn">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Mac controls -->
+    <div id="sheet-mac" class="sheet" hidden>
+      <div class="sheet-card scroll" role="dialog" aria-labelledby="mac-title">
+        <header class="sheet-head">
+          <h2 id="mac-title">Mac</h2>
+          <button id="btn-mac-close" type="button" class="link-btn">Done</button>
+        </header>
+        <section>
+          <dl id="mac-facts" class="facts"></dl>
+        </section>
+        <section>
+          <h3>Keep Mac Awake</h3>
+          <div id="keep-awake" class="segmented" role="group" aria-label="Keep Mac awake">
+            <button type="button" data-mode="off">Off</button>
+            <button type="button" data-mode="on">On</button>
+            <button type="button" data-mode="1">1 h</button>
+            <button type="button" data-mode="3">3 h</button>
+            <button type="button" data-mode="5">5 h</button>
+          </div>
+          <p id="keep-awake-note" class="muted small"></p>
+        </section>
+        <section>
+          <label class="switch-row">
+            <span>
+              <span class="row-title">Remote Ready</span>
+              <span class="muted small block">Keeps the Mac from sleeping so it stays reachable.</span>
+            </span>
+            <input id="remote-ready" type="checkbox" role="switch">
+          </label>
+          <p id="lid-note" class="muted small"></p>
+        </section>
+        <section>
+          <h3>Other connected devices</h3>
+          <ul id="other-clients" class="plain"></ul>
+        </section>
+        <section>
+          <h3>iPhone app</h3>
+          <p id="install-info" class="muted small"></p>
+          <button id="btn-install" type="button">Install iPhone app</button>
+          <p id="install-hint" class="muted small" hidden></p>
+        </section>
+        <section>
+          <h3>This browser</h3>
+          <p id="device-info" class="muted small"></p>
+          <button id="btn-forget" type="button" class="danger">Forget this pairing</button>
+          <p class="muted small">Forgetting only clears this browser. Revoke the device in Notchy's Remote settings too.</p>
+        </section>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+</body>
+</html>

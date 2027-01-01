@@ -1,0 +1,493 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0E6DB4801370D04296A7B46B /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526B5C0AD5EFC199FE4BAA1E /* Components.swift */; };
+		2646C2838B2D93021F8872C2 /* DeviceKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC503965E93C69A193A37B /* DeviceKey.swift */; };
+		3108B34D2AFD0DEBE13723B1 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC5338486A6282AB0D39E2E /* RemoteProtocol.swift */; };
+		390E68E6CFF6E03DB7DDEF6E /* PairingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C90A596734908C9C0BE115C /* PairingClient.swift */; };
+		3A4B29E122A0FA6A186B0B64 /* MacControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D1A35157D2D61939A88BBB /* MacControlsView.swift */; };
+		44B615E2B430910307C4EB58 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B715AF51962D2E26B1F8E94 /* KeychainStore.swift */; };
+		4D7DACD579256383E25F3BD7 /* MacConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9664CF8A5BA139CA5650BD22 /* MacConnection.swift */; };
+		51F7918515D33CBAEED83958 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDFA12E14201D6E67D20177 /* Pairing.swift */; };
+		54E1DFAC7AA10DED01A3D12D /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */; };
+		63E639EFB7BD1048C0280E83 /* KeyAccessoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE641B883F6891177711B77F /* KeyAccessoryView.swift */; };
+		78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */; };
+		8923DED1AAC4EF3D15370E23 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */; };
+		94E3C077BE413F240E9CD904 /* WakeRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3A1B3558E8C29D7288EDDD /* WakeRelay.swift */; };
+		BD9374525E9C29AB53665FB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 89E0E328ECF38DA13F650C67 /* SwiftTerm */; };
+		C1E7432CF12A0AF7D908485F /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208D7159C08CA98059A69F83 /* PairingView.swift */; };
+		CA59B7F25D5244954468925E /* MacsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B8CFC1798864EA8043C3205 /* MacsListView.swift */; };
+		CFB2900307139DF4F58209B4 /* DebugDemo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C985B928CE33F533F2290BE /* DebugDemo.swift */; };
+		E1DB116700B0704D2844A630 /* TerminalController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E5394DBEDEA8B632F4047D /* TerminalController.swift */; };
+		E6504E18B445B2C16B20134C /* BiometricGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0A1CF9E4C61395EF66C0C6 /* BiometricGate.swift */; };
+		F3357A6634F7F0890B82202A /* TabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 931E5E6BE9A7A952186E21E6 /* TabsView.swift */; };
+		F55192BDBF56D350179477C9 /* BuildInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADEC9B8B5D1771F10D5DE3F2 /* BuildInfo.swift */; };
+		F61FC6DBA530B98157F07F33 /* LockOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07448DDC1C0FD84ED12CB41B /* LockOverlay.swift */; };
+		F6F1D2080669E907EED8008F /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E4C39A34BA083300202B2C4 /* QRScannerView.swift */; };
+		FEC04154D7AC3EAC1E83C08C /* NotchyMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F60A7AF3339A1C09C3723A5 /* NotchyMobileApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		07448DDC1C0FD84ED12CB41B /* LockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockOverlay.swift; sourceTree = "<group>"; };
+		07E5394DBEDEA8B632F4047D /* TerminalController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalController.swift; sourceTree = "<group>"; };
+		1B8CFC1798864EA8043C3205 /* MacsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacsListView.swift; sourceTree = "<group>"; };
+		208D7159C08CA98059A69F83 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
+		22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalScreen.swift; sourceTree = "<group>"; };
+		4B715AF51962D2E26B1F8E94 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		526B5C0AD5EFC199FE4BAA1E /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		5C15987E843550AD6DEF3DC0 /* NotchyMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = NotchyMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C985B928CE33F533F2290BE /* DebugDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugDemo.swift; sourceTree = "<group>"; };
+		7C90A596734908C9C0BE115C /* PairingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingClient.swift; sourceTree = "<group>"; };
+		7E4C39A34BA083300202B2C4 /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
+		931E5E6BE9A7A952186E21E6 /* TabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabsView.swift; sourceTree = "<group>"; };
+		9664CF8A5BA139CA5650BD22 /* MacConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacConnection.swift; sourceTree = "<group>"; };
+		9CCC503965E93C69A193A37B /* DeviceKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceKey.swift; sourceTree = "<group>"; };
+		9D3A1B3558E8C29D7288EDDD /* WakeRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeRelay.swift; sourceTree = "<group>"; };
+		9F60A7AF3339A1C09C3723A5 /* NotchyMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchyMobileApp.swift; sourceTree = "<group>"; };
+		ADEC9B8B5D1771F10D5DE3F2 /* BuildInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuildInfo.swift; sourceTree = "<group>"; };
+		AFDFA12E14201D6E67D20177 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		BE0A1CF9E4C61395EF66C0C6 /* BiometricGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricGate.swift; sourceTree = "<group>"; };
+		C4D1A35157D2D61939A88BBB /* MacControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacControlsView.swift; sourceTree = "<group>"; };
+		CDC5338486A6282AB0D39E2E /* RemoteProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RemoteProtocol.swift; path = ../Notchy/Remote/Shared/RemoteProtocol.swift; sourceTree = "<group>"; };
+		CE641B883F6891177711B77F /* KeyAccessoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAccessoryView.swift; sourceTree = "<group>"; };
+		E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManager.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		F9AAE956DC176B96BD7AB8C9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BD9374525E9C29AB53665FB6 /* SwiftTerm in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0662F7FCF157F98BE1C033F2 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				CDC5338486A6282AB0D39E2E /* RemoteProtocol.swift */,
+			);
+			name = Shared;
+			sourceTree = "<group>";
+		};
+		068A4566B7BB6789FF1EB3BC /* Terminal */ = {
+			isa = PBXGroup;
+			children = (
+				CE641B883F6891177711B77F /* KeyAccessoryView.swift */,
+				07E5394DBEDEA8B632F4047D /* TerminalController.swift */,
+				22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */,
+			);
+			path = Terminal;
+			sourceTree = "<group>";
+		};
+		20A1464B0B67A4D2637C92F8 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				BE0A1CF9E4C61395EF66C0C6 /* BiometricGate.swift */,
+				9CCC503965E93C69A193A37B /* DeviceKey.swift */,
+				4B715AF51962D2E26B1F8E94 /* KeychainStore.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		6BB73F9C38CAA11870D41401 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */,
+				7610A3DAB8D1EA8700FC0BDB /* App */,
+				D5599507EC00C287B715F377 /* Connection */,
+				20A1464B0B67A4D2637C92F8 /* Security */,
+				068A4566B7BB6789FF1EB3BC /* Terminal */,
+				8921A3D697C093BD1D795BED /* Views */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		7610A3DAB8D1EA8700FC0BDB /* App */ = {
+			isa = PBXGroup;
+			children = (
+				ADEC9B8B5D1771F10D5DE3F2 /* BuildInfo.swift */,
+				5C985B928CE33F533F2290BE /* DebugDemo.swift */,
+				9F60A7AF3339A1C09C3723A5 /* NotchyMobileApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		8921A3D697C093BD1D795BED /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				526B5C0AD5EFC199FE4BAA1E /* Components.swift */,
+				07448DDC1C0FD84ED12CB41B /* LockOverlay.swift */,
+				C4D1A35157D2D61939A88BBB /* MacControlsView.swift */,
+				1B8CFC1798864EA8043C3205 /* MacsListView.swift */,
+				208D7159C08CA98059A69F83 /* PairingView.swift */,
+				7E4C39A34BA083300202B2C4 /* QRScannerView.swift */,
+				931E5E6BE9A7A952186E21E6 /* TabsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		93FF32E7985A1F3245602377 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5C15987E843550AD6DEF3DC0 /* NotchyMobile.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		D5599507EC00C287B715F377 /* Connection */ = {
+			isa = PBXGroup;
+			children = (
+				F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */,
+				9664CF8A5BA139CA5650BD22 /* MacConnection.swift */,
+				AFDFA12E14201D6E67D20177 /* Pairing.swift */,
+				7C90A596734908C9C0BE115C /* PairingClient.swift */,
+				9D3A1B3558E8C29D7288EDDD /* WakeRelay.swift */,
+			);
+			path = Connection;
+			sourceTree = "<group>";
+		};
+		D72937A687C6A6C124B46748 = {
+			isa = PBXGroup;
+			children = (
+				0662F7FCF157F98BE1C033F2 /* Shared */,
+				6BB73F9C38CAA11870D41401 /* Sources */,
+				93FF32E7985A1F3245602377 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E7EA8257D65466BE5F1BD811 /* NotchyMobile */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 42D442E71655D9E0EE191FCC /* Build configuration list for PBXNativeTarget "NotchyMobile" */;
+			buildPhases = (
+				6DA1777807C0FD48D3814FD1 /* Sources */,
+				55E288DF4D4AF1E590C683A2 /* Resources */,
+				F9AAE956DC176B96BD7AB8C9 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NotchyMobile;
+			packageProductDependencies = (
+				89E0E328ECF38DA13F650C67 /* SwiftTerm */,
+			);
+			productName = NotchyMobile;
+			productReference = 5C15987E843550AD6DEF3DC0 /* NotchyMobile.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		52CAC9296A762AB93F958451 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					E7EA8257D65466BE5F1BD811 = {
+						DevelopmentTeam = 2Y5BF8JZF6;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 03BA51452E3D1406C40E4091 /* Build configuration list for PBXProject "NotchyMobile" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = D72937A687C6A6C124B46748;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				52FC2900615E7AF04E7F488D /* XCRemoteSwiftPackageReference "SwiftTerm" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 93FF32E7985A1F3245602377 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E7EA8257D65466BE5F1BD811 /* NotchyMobile */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		55E288DF4D4AF1E590C683A2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8923DED1AAC4EF3D15370E23 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6DA1777807C0FD48D3814FD1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E6504E18B445B2C16B20134C /* BiometricGate.swift in Sources */,
+				F55192BDBF56D350179477C9 /* BuildInfo.swift in Sources */,
+				0E6DB4801370D04296A7B46B /* Components.swift in Sources */,
+				54E1DFAC7AA10DED01A3D12D /* ConnectionManager.swift in Sources */,
+				CFB2900307139DF4F58209B4 /* DebugDemo.swift in Sources */,
+				2646C2838B2D93021F8872C2 /* DeviceKey.swift in Sources */,
+				63E639EFB7BD1048C0280E83 /* KeyAccessoryView.swift in Sources */,
+				44B615E2B430910307C4EB58 /* KeychainStore.swift in Sources */,
+				F61FC6DBA530B98157F07F33 /* LockOverlay.swift in Sources */,
+				4D7DACD579256383E25F3BD7 /* MacConnection.swift in Sources */,
+				3A4B29E122A0FA6A186B0B64 /* MacControlsView.swift in Sources */,
+				CA59B7F25D5244954468925E /* MacsListView.swift in Sources */,
+				FEC04154D7AC3EAC1E83C08C /* NotchyMobileApp.swift in Sources */,
+				51F7918515D33CBAEED83958 /* Pairing.swift in Sources */,
+				390E68E6CFF6E03DB7DDEF6E /* PairingClient.swift in Sources */,
+				C1E7432CF12A0AF7D908485F /* PairingView.swift in Sources */,
+				F6F1D2080669E907EED8008F /* QRScannerView.swift in Sources */,
+				3108B34D2AFD0DEBE13723B1 /* RemoteProtocol.swift in Sources */,
+				F3357A6634F7F0890B82202A /* TabsView.swift in Sources */,
+				E1DB116700B0704D2844A630 /* TerminalController.swift in Sources */,
+				78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */,
+				94E3C077BE413F240E9CD904 /* WakeRelay.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		3903A4A9D1AD414DD6500933 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.eregar.notchy.remote;
+				PRODUCT_NAME = NotchyMobile;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		40EBAE3789F13EA5E3BD6F80 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 2Y5BF8JZF6;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		D942C568153E204E4D58625D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 2Y5BF8JZF6;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DE4884B8BF918C3C203503E9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.eregar.notchy.remote;
+				PRODUCT_NAME = NotchyMobile;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		03BA51452E3D1406C40E4091 /* Build configuration list for PBXProject "NotchyMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				40EBAE3789F13EA5E3BD6F80 /* Debug */,
+				D942C568153E204E4D58625D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		42D442E71655D9E0EE191FCC /* Build configuration list for PBXNativeTarget "NotchyMobile" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DE4884B8BF918C3C203503E9 /* Debug */,
+				3903A4A9D1AD414DD6500933 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		52FC2900615E7AF04E7F488D /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		89E0E328ECF38DA13F650C67 /* SwiftTerm */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 52FC2900615E7AF04E7F488D /* XCRemoteSwiftPackageReference "SwiftTerm" */;
+			productName = SwiftTerm;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 52CAC9296A762AB93F958451 /* Project object */;
+}
