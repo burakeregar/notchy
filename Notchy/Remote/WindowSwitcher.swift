@@ -82,22 +82,30 @@ final class WindowSwitcher {
     }
 
     func perform(_ action: String) -> (code: String, message: String)? {
-        // Mission Control's own binary: no argument shows all windows, 1 the desktop, 2 the
-        // front app's windows. Works whatever the keyboard shortcuts are set to.
-        let argument: String?
+        // The Mission Control app: no argument shows all windows, 1 the desktop, 2 the front
+        // app's windows, and opening it again undoes it. Works whatever the keyboard
+        // shortcuts are set to. It has to be opened through Launch Services, like `open -a`:
+        // macOS kills it when it's started directly as a child process (exit 137).
+        let arguments: [String]
         switch action {
-        case "missionControl": argument = nil
-        case "showDesktop": argument = "1"
-        case "appWindows": argument = "2"
+        case "missionControl": arguments = []
+        case "showDesktop": arguments = ["1"]
+        case "appWindows": arguments = ["2"]
         default: return ("bad_request", "Unknown action \(action).")
         }
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/System/Applications/Mission Control.app/Contents/MacOS/Mission Control")
-        process.arguments = argument.map { [$0] } ?? []
-        do {
-            try process.run()
-        } catch {
-            return ("screen_error", "Couldn't open Mission Control: \(error.localizedDescription)")
+        let url = URL(fileURLWithPath: "/System/Applications/Mission Control.app")
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            return ("screen_error", "Mission Control isn't at \(url.path) on this Mac.")
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = arguments
+        // Arguments only reach a new instance.
+        configuration.createsNewApplicationInstance = true
+        configuration.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+            if let error {
+                Log.warning("Couldn't open Mission Control (\(action)): \(error.localizedDescription)", category: "remote")
+            }
         }
         return nil
     }
