@@ -50,6 +50,9 @@ final class ScreenSession: ScreenSink {
             if phase == .streaming || phase == .starting { requestStream() }
         }
     }
+    /// The window switcher's list: running apps, most recently used first.
+    private(set) var apps: [RemoteApp] = []
+    private(set) var loadingWindows = false
     /// Modifier keys latched from the key bar for the next key or click.
     var stickyModifiers: Set<String> = []
 
@@ -109,6 +112,38 @@ final class ScreenSession: ScreenSink {
         guard now.timeIntervalSince(lastKeyframeRequest) > 0.5 else { return }
         lastKeyframeRequest = now
         connection.send(ClientMessage(type: "screen.keyframe"))
+    }
+
+    // MARK: Window switcher
+
+    func requestWindows() {
+        guard phase == .streaming else { return }
+        loadingWindows = true
+        connection.send(ClientMessage(type: "windows.list"))
+    }
+
+    func focus(_ window: RemoteWindow) {
+        var message = ClientMessage(type: "windows.focus")
+        message.windowId = window.id
+        sendSwitcher(message)
+    }
+
+    func focus(_ app: RemoteApp) {
+        var message = ClientMessage(type: "windows.focus")
+        message.pid = app.pid
+        sendSwitcher(message)
+    }
+
+    /// missionControl, showDesktop or appWindows.
+    func perform(_ action: String) {
+        var message = ClientMessage(type: "screen.action")
+        message.action = action
+        sendSwitcher(message)
+    }
+
+    private func sendSwitcher(_ message: ClientMessage) {
+        guard phase == .streaming, connection.canWrite else { return }
+        connection.send(message)
     }
 
     // MARK: Input
@@ -215,6 +250,9 @@ final class ScreenSession: ScreenSink {
             phase = .streaming
         case "screen.state":
             state = message.screenState
+        case "windows":
+            apps = message.apps ?? []
+            loadingWindows = false
         case "screen.stopped":
             phase = .stopped(code: message.code ?? "", message: message.message ?? "Screen sharing ended.")
             decoder.reset()
@@ -247,10 +285,14 @@ final class ScreenSession: ScreenSink {
 
     func screenError(code: String, message: String) {
         switch code {
-        case "screen_accessibility", "screen_locked":
-            showNotice(message)
-        default:
+        case "screen_permission", "screen_error", "screen_unavailable", "screen_unsupported":
             phase = .stopped(code: code, message: message)
+        case "screen_window_gone":
+            showNotice(message)
+            requestWindows()
+        default:
+            loadingWindows = false
+            showNotice(message)
         }
     }
 

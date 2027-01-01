@@ -249,6 +249,27 @@ nonisolated struct RemoteScreenInput: Codable, Equatable, Sendable {
     init(kind: String) { self.kind = kind }
 }
 
+/// windows: one running app and its windows, for the window switcher.
+nonisolated struct RemoteApp: Codable, Equatable, Identifiable, Sendable {
+    var pid: Int32
+    var name: String
+    var bundleId: String?
+    /// 64×64 PNG, base64.
+    var icon: String?
+    /// The app in front on the Mac.
+    var isActive: Bool
+    var isHidden: Bool
+    var windows: [RemoteWindow]
+    var id: Int32 { pid }
+}
+
+nonisolated struct RemoteWindow: Codable, Equatable, Identifiable, Sendable {
+    /// Valid until the next `windows.list`.
+    var id: String
+    var title: String
+    var minimized: Bool
+}
+
 /// Every JSON text frame from the server. Fields are filled depending on `type`.
 nonisolated struct ServerMessage: Codable, Sendable {
     var type: String
@@ -280,6 +301,8 @@ nonisolated struct ServerMessage: Codable, Sendable {
     // screen.*
     var screen: RemoteScreenInfo?
     var screenState: RemoteScreenState?
+    /// windows: running apps, most recently used first.
+    var apps: [RemoteApp]?
     // install
     var url: String?
     var expiresAt: Double?
@@ -319,6 +342,11 @@ nonisolated struct ClientMessage: Codable, Sendable {
     var bitrate: Int?
     // screen.input
     var input: RemoteScreenInput?
+    // windows.focus: a window from the last list, or an app by pid
+    var windowId: String?
+    var pid: Int32?
+    // screen.action: missionControl, showDesktop or appWindows
+    var action: String?
 
     init(type: String) { self.type = type }
 }

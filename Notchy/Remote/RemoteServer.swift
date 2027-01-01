@@ -40,6 +40,12 @@ protocol RemoteScreenSource: AnyObject {
     var canControlScreen: Bool { get }
     /// The devices watching changed (for the indicator on the Mac).
     func screenViewersChanged(_ names: [String])
+    /// Running apps and their windows, most recently used first.
+    func listWindows() -> [RemoteApp]
+    /// Brings a window (from the last list) or an app to the front.
+    func focus(windowId: String?, pid: Int32?) -> (code: String, message: String)?
+    /// missionControl, showDesktop or appWindows.
+    func performScreenAction(_ action: String) -> (code: String, message: String)?
 }
 
 struct RemoteServerConfig {
@@ -557,6 +563,21 @@ final class RemoteServer {
         case "screen.input":
             guard requireFull(client), client.watchingScreen, let input = message.input else { return }
             if let failure = screenSource?.injectScreenInput(input) {
+                client.socket.send(json: errorMessage(failure.code, failure.message))
+            }
+        case "windows.list":
+            guard requireFull(client), client.watchingScreen, let source = screenSource else { return }
+            var reply = ServerMessage(type: "windows")
+            reply.apps = source.listWindows()
+            client.socket.send(json: reply)
+        case "windows.focus":
+            guard requireFull(client), client.watchingScreen, message.windowId != nil || message.pid != nil else { return }
+            if let failure = screenSource?.focus(windowId: message.windowId, pid: message.pid) {
+                client.socket.send(json: errorMessage(failure.code, failure.message))
+            }
+        case "screen.action":
+            guard requireFull(client), client.watchingScreen, let action = message.action else { return }
+            if let failure = screenSource?.performScreenAction(action) {
                 client.socket.send(json: errorMessage(failure.code, failure.message))
             }
         case "install.request":

@@ -25,6 +25,7 @@ final class ScreenShare: NSObject, RemoteScreenSource {
     private var displayID = CGMainDisplayID()
     private var displayAssertion: IOPMAssertionID = 0
     private let input = ScreenInput()
+    private let switcher = WindowSwitcher()
     private let indicator = ScreenShareIndicator()
 
     override init() {
@@ -84,6 +85,16 @@ final class ScreenShare: NSObject, RemoteScreenSource {
 
     func screenViewersChanged(_ names: [String]) {
         indicator.update(viewers: names)
+    }
+
+    func listWindows() -> [RemoteApp] { switcher.list() }
+
+    func focus(windowId: String?, pid: Int32?) -> (code: String, message: String)? {
+        switcher.focus(windowId: windowId, pid: pid)
+    }
+
+    func performScreenAction(_ action: String) -> (code: String, message: String)? {
+        switcher.perform(action)
     }
 
     // MARK: Capture

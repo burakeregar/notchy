@@ -78,6 +78,7 @@ The server closes a socket that sends nothing for 60 seconds; clients send `{"ty
 | binary frame | tab UUID + bytes | Live output for an attached tab. Write it to the emulator as is |
 | `terminal.exited` | `tab` | The tab's shell ended |
 | `screen.started` | `screen` (`width`, `height` in video pixels; `pointWidth`, `pointHeight` of the display; `displayName`) | The screen stream (re)started or changed format. A binary parameter-sets payload follows, then frames from the next keyframe |
+| `windows` | `apps`: `pid`, `name`, `bundleId`, `icon` (64×64 PNG, base64), `isActive`, `isHidden`, `windows` (`id`, `title`, `minimized`) | Reply to `windows.list`: the app in front first, then by the order of their windows on screen, then apps with windows elsewhere (another Space, minimized), then the rest. Window ids last until the next list |
 | `screen.state` | `screenState` (`locked`, `canControl`, `viewers`) | Sent when it changes: the Mac is locked (synthetic input can't unlock it), Notchy lacks Accessibility (watching still works), who is watching |
 | `screen.stopped` | `code`, `message` | The stream ended on the Mac's side: `screen_permission` (no Screen Recording), `mac_stopped` (Stop on the Mac), `screen_error` |
 | `install` | `url`, `expiresAt` | Answer to `install.request`: an `itms-services://` link valid for 10 minutes |
@@ -108,6 +109,9 @@ Every non-optional field of `RemoteTab` and `RemoteMacState` is always present (
 | `screen.stop` | | full | Stop watching (also implied by disconnecting). Capture stops when nobody watches |
 | `screen.keyframe` | | full | Ask for a keyframe (after a decoding error) |
 | `screen.input` | `input`: `kind` (`move`, `down`, `up`, `click`, `scroll`, `key`, `text`), `x`, `y` (fractions of the display from its top-left), `button` (`left`/`right`), `clickCount`, `dx`/`dy` (scroll: finger movement in display points, content follows the finger), `key` (named key or one character), `modifiers` (`command`, `shift`, `option`, `control`), `text` | full, while watching | Pointer and keyboard on the Mac. Errors: `screen_accessibility` when Notchy lacks the Accessibility permission |
+| `windows.list` | | full, while watching | Ask for the running apps and their windows; answered with `windows` |
+| `windows.focus` | `windowId` (from the last `windows`) or `pid` | full, while watching | Bring that window, or that app, to the front (unminimizes and unhides; an app with no window opens one, as from the Dock). Errors: `screen_window_gone`, `screen_accessibility` |
+| `screen.action` | `action`: `missionControl`, `showDesktop`, `appWindows` | full, while watching | Opens Mission Control in that mode |
 | `install.request` | | full | Ask for an install link for the iOS app |
 | `ping` | | view | |
 

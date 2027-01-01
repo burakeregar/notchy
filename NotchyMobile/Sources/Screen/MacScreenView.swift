@@ -24,6 +24,7 @@ private struct ScreenContent: View {
     @State private var session: ScreenSession
     @State private var keyboardShown = false
     @State private var showHelp = false
+    @State private var showSwitcher = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(connection: MacConnection) {
@@ -32,30 +33,33 @@ private struct ScreenContent: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            ScreenCanvas(session: session, keyboardShown: $keyboardShown)
-                .ignoresSafeArea(.container, edges: [.horizontal, .bottom])
-            overlays
+        VStack(spacing: 0) {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                ScreenCanvas(session: session, keyboardShown: $keyboardShown)
+                    .ignoresSafeArea(.container, edges: keyboardShown ? [.horizontal, .bottom] : .horizontal)
+                overlays
+            }
+            if !keyboardShown {
+                ScreenActionBar(session: session, showSwitcher: $showSwitcher, keyboardShown: $keyboardShown)
+            }
         }
         .navigationTitle(connection.pairing?.macName ?? "Screen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button {
-                    keyboardShown.toggle()
-                } label: {
-                    Label(keyboardShown ? "Hide Keyboard" : "Keyboard",
-                          systemImage: keyboardShown ? "keyboard.chevron.compact.down" : "keyboard")
+                // The bar under the screen opens it; this closes it, since the bar is hidden then.
+                if keyboardShown {
+                    Button("Hide Keyboard", systemImage: "keyboard.chevron.compact.down") { keyboardShown = false }
                 }
-                .disabled(session.phase != .streaming)
                 Menu {
                     Picker("Quality", selection: $session.quality) {
                         ForEach(ScreenSession.Quality.allCases) { quality in
                             Text(quality.label).tag(quality)
                         }
                     }
+                    Button("Switch Window", systemImage: "rectangle.stack") { showSwitcher = true }
                     Button("Refresh Picture", systemImage: "arrow.clockwise") { session.requestKeyframe() }
                     Button("Gestures", systemImage: "hand.tap") { showHelp = true }
                 } label: {
@@ -64,7 +68,14 @@ private struct ScreenContent: View {
             }
         }
         .sheet(isPresented: $showHelp) { GestureHelp() }
+        .sheet(isPresented: $showSwitcher) { WindowSwitcherSheet(session: session) }
         .onAppear { session.start() }
+        #if DEBUG
+        .onChange(of: session.phase) { _, phase in
+            // -autoSwitcher opens the window switcher once the picture arrives (for testing).
+            if phase == .streaming, ProcessInfo.processInfo.arguments.contains("-autoSwitcher") { showSwitcher = true }
+        }
+        #endif
         .onDisappear { session.stop() }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -161,6 +172,8 @@ private struct GestureHelp: View {
                 row("hand.point.up.left", "Touch and hold, then move", "Drag: press, move and let go.")
                 row("hand.draw", "Two-finger drag", "Scroll.")
                 row("arrow.up.left.and.arrow.down.right", "Pinch", "Zoom in and out. While zoomed, drag with one finger to move around.")
+                row("rectangle.stack", "Windows", "Lists every open app and window on the Mac. Tap one to bring it to the front.")
+                row("rectangle.3.group", "Mission Control and Desktop", "Show all windows side by side, or move them aside to see the desktop.")
                 row("keyboard", "Keyboard", "Types on the Mac. The bar above it has Esc, Tab, arrows and ⌘ ⌥ ⌃ ⇧, which apply to the next key or click.")
             }
             .navigationTitle("Gestures")

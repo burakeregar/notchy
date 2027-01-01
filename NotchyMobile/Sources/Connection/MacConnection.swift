@@ -263,7 +263,7 @@ final class MacConnection {
             if let tab = message.tab { sinks[tab]?.sink?.handleSnapshot(message) }
         case "terminal.exited":
             if let tab = message.tab { sinks[tab]?.sink?.handleExited() }
-        case "screen.started", "screen.state", "screen.stopped":
+        case "screen.started", "screen.state", "screen.stopped", "windows":
             screenSink?.screenMessage(message)
         case "install":
             if let text = message.url, let url = URL(string: text) { installURL = url }
