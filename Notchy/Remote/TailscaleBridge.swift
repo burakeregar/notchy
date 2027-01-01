@@ -43,6 +43,16 @@ final class TailscaleBridge {
         var combined: String { (output + "\n" + error).trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
+    /// The environment for child processes. The Tailscale app's binary is both the app and
+    /// its CLI, and only acts as the CLI when TERM is set; without it, it tries to start the
+    /// app and fails ("The Tailscale GUI failed to start"). Notchy launched from Finder or at
+    /// login has no TERM, unlike a Notchy started from a terminal.
+    nonisolated static var childEnvironment: [String: String] {
+        var environment = ProcessInfo.processInfo.environment
+        if environment["TERM"]?.isEmpty != false { environment["TERM"] = "dumb" }
+        return environment
+    }
+
     /// Runs a command off the main thread with a timeout and returns on the main actor.
     nonisolated static func run(_ executable: String, _ arguments: [String], timeout: TimeInterval = 15) async -> CommandResult {
         await withCheckedContinuation { (continuation: CheckedContinuation<CommandResult, Never>) in
@@ -50,6 +60,7 @@ final class TailscaleBridge {
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: executable)
                 process.arguments = arguments
+                process.environment = childEnvironment
                 let out = Pipe(), err = Pipe()
                 process.standardOutput = out
                 process.standardError = err
@@ -157,6 +168,7 @@ final class TailscaleBridge {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: cli)
         process.arguments = ["serve", "--https=\(httpsPort)", "off"]
+        process.environment = Self.childEnvironment
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         let done = DispatchSemaphore(value: 0)
