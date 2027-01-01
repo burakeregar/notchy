@@ -1,9 +1,9 @@
 import CommonCrypto
-import Compression
 import CoreGraphics
 import CryptoKit
 import Darwin
 import Foundation
+import zlib
 
 /// A client for macOS Screen Sharing (RFB 3.8), straight over Tailscale and independent of
 /// Notchy, so it still works when Notchy doesn't. Its point is what Notchy's own stream can't
@@ -550,51 +550,53 @@ nonisolated enum VNCZRLE {
     }
 }
 
-/// One zlib stream for the whole connection, as ZRLE requires.
+/// One zlib stream for the whole connection, as ZRLE requires. This uses zlib itself: Apple's
+/// Compression framework holds back part of its output until more input arrives, so a large
+/// update (the desktop appearing after unlocking) came out short and failed to decode.
 nonisolated final class VNCInflater {
-    private let stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
+    // Allocated once so its address never changes: zlib checks that it's the stream it set up.
+    private let stream = UnsafeMutablePointer<z_stream>.allocate(capacity: 1)
     private var started = false
-    private var headerLeft = 2
     private let chunk = 256 * 1024
     private let output: UnsafeMutablePointer<UInt8>
 
     init() {
+        stream.initialize(to: z_stream())
         output = .allocate(capacity: chunk)
     }
 
     deinit {
-        if started { compression_stream_destroy(stream) }
+        if started { inflateEnd(stream) }
+        stream.deinitialize(count: 1)
         stream.deallocate()
         output.deallocate()
     }
 
     func inflate(_ input: [UInt8]) throws -> [UInt8] {
         if !started {
-            guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
+            guard inflateInit_(stream, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
                 throw VNCError.protocolError("Couldn't start decompression.")
             }
             started = true
         }
-        // Apple's COMPRESSION_ZLIB is raw deflate: drop the stream's 2-byte zlib header.
-        var body = input[...]
-        if headerLeft > 0 {
-            let drop = min(headerLeft, body.count)
-            body = body.dropFirst(drop)
-            headerLeft -= drop
-        }
         var result = [UInt8]()
-        result.reserveCapacity(body.count * 4)
-        try body.withUnsafeBufferPointer { buffer in
-            stream.pointee.src_ptr = buffer.baseAddress ?? UnsafePointer(output)
-            stream.pointee.src_size = buffer.count
+        result.reserveCapacity(input.count * 4)
+        var input = input
+        try input.withUnsafeMutableBufferPointer { buffer in
+            stream.pointee.next_in = buffer.baseAddress
+            stream.pointee.avail_in = uInt(buffer.count)
+            defer { stream.pointee.next_in = nil; stream.pointee.avail_in = 0 }
             repeat {
-                stream.pointee.dst_ptr = output
-                stream.pointee.dst_size = chunk
-                let status = compression_stream_process(stream, 0)
-                guard status != COMPRESSION_STATUS_ERROR else { throw VNCError.protocolError("Corrupt compressed picture data.") }
-                result.append(contentsOf: UnsafeBufferPointer(start: output, count: chunk - stream.pointee.dst_size))
-                if status == COMPRESSION_STATUS_END { break }
-            } while stream.pointee.src_size > 0 || stream.pointee.dst_size == 0
+                stream.pointee.next_out = output
+                stream.pointee.avail_out = uInt(chunk)
+                let status = zlib.inflate(stream, Z_SYNC_FLUSH)
+                // Z_BUF_ERROR only means there was nothing more to do with this input.
+                guard status == Z_OK || status == Z_BUF_ERROR || status == Z_STREAM_END else {
+                    throw VNCError.protocolError("Corrupt compressed picture data.")
+                }
+                result.append(contentsOf: UnsafeBufferPointer(start: output, count: chunk - Int(stream.pointee.avail_out)))
+                if status != Z_OK { break }
+            } while stream.pointee.avail_in > 0 || stream.pointee.avail_out == 0
         }
         return result
     }
@@ -769,6 +771,14 @@ nonisolated final class VNCSocket: @unchecked Sendable {
         var one: Int32 = 1
         setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, socklen_t(MemoryLayout<Int32>.size))
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
+        // The server says nothing while the screen doesn't change, so a connection lost in a
+        // switch between Wi-Fi and mobile data would otherwise look like a still picture
+        // forever. Keepalive probes find it within about 20 seconds.
+        var idle: Int32 = 10, interval: Int32 = 3, probes: Int32 = 3
+        setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &one, socklen_t(MemoryLayout<Int32>.size))
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPALIVE, &idle, socklen_t(MemoryLayout<Int32>.size))
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &interval, socklen_t(MemoryLayout<Int32>.size))
+        setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &probes, socklen_t(MemoryLayout<Int32>.size))
     }
 
     /// Returns an error description, or nil when connected.

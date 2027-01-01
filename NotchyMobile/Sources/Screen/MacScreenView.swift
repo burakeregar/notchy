@@ -25,6 +25,9 @@ private struct ScreenContent: View {
     @State private var keyboardShown = false
     @State private var showHelp = false
     @State private var showSwitcher = false
+    /// False while another screen (Unlock Mac) is pushed on top: coming back from Face ID
+    /// mustn't restart a stream nobody sees.
+    @State private var isVisible = false
     @Environment(\.scenePhase) private var scenePhase
 
     init(connection: MacConnection) {
@@ -69,17 +72,23 @@ private struct ScreenContent: View {
         }
         .sheet(isPresented: $showHelp) { GestureHelp() }
         .sheet(isPresented: $showSwitcher) { WindowSwitcherSheet(session: session) }
-        .onAppear { session.start() }
+        .onAppear {
+            isVisible = true
+            session.start()
+        }
         #if DEBUG
         .onChange(of: session.phase) { _, phase in
             // -autoSwitcher opens the window switcher once the picture arrives (for testing).
             if phase == .streaming, ProcessInfo.processInfo.arguments.contains("-autoSwitcher") { showSwitcher = true }
         }
         #endif
-        .onDisappear { session.stop() }
+        .onDisappear {
+            isVisible = false
+            session.stop()
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .active: if session.phase == .idle { session.start() }
+            case .active: if isVisible, session.phase == .idle { session.start() }
             case .background: session.stop()
             default: break
             }
