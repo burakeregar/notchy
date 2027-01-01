@@ -198,7 +198,11 @@ class TerminalPanel: NSPanel {
         super.sendEvent(event)
         // When the panel wasn't key, the first click just activates the window.
         // Re-send it so SwiftUI controls (tabs, buttons) process the click too.
-        if !wasKey && event.type == .leftMouseDown {
+        // Not when the first pass ran a tracking loop (a resize or drag on the
+        // window edge reads events up to the mouse-up): replaying a mouse-down
+        // whose button is already released starts a loop that waits forever.
+        let ranTrackingLoop = NSApp.currentEvent.map { $0.type != event.type || $0.timestamp != event.timestamp } ?? true
+        if !wasKey && event.type == .leftMouseDown && !ranTrackingLoop {
             super.sendEvent(event)
         }
     }
@@ -212,7 +216,27 @@ class TerminalPanel: NSPanel {
             sessionStore.createQuickSession()
             return true
         }
+        if handleFindShortcut(event) {
+            return true
+        }
         return super.performKeyEquivalent(with: event)
+    }
+
+    /// Cmd+F opens the active terminal's find bar, Cmd+G and Cmd+Shift+G step through matches.
+    private func handleFindShortcut(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        guard modifiers.contains(.command), modifiers.isDisjoint(with: [.option, .control]),
+              key == "f" || key == "g",
+              let id = sessionStore.activeSessionId,
+              let terminal = TerminalManager.shared.existingTerminal(for: id) else { return false }
+        switch (key, modifiers.contains(.shift)) {
+        case ("f", false): terminal.showFindBar()
+        case ("g", false): terminal.findNextMatch()
+        case ("g", true): terminal.findPreviousMatch()
+        default: return false
+        }
+        return true
     }
 
     override var canBecomeKey: Bool { true }

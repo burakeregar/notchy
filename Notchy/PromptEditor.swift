@@ -230,14 +230,6 @@ final class PromptEditor {
         return Spot(row: Int((view.frame.height - point.y) / cell.height), col: Int(nearestEdge ? col.rounded() : col))
     }
 
-    /// Whether the mouse is over the text being edited.
-    func isOverPromptText(_ event: NSEvent) -> Bool {
-        guard let prompt = currentPrompt() else { return false }
-        let clicked = spot(at: event, nearestEdge: false)
-        return prompt.rows.contains(clicked.row) && clicked.col >= prompt.left
-            && clicked.col < textEnd(row: clicked.row, in: prompt)
-    }
-
     /// A plain click: puts the cursor where it was clicked, if that is in the prompt.
     func click(_ event: NSEvent) {
         guard !isBusy, let prompt = currentPrompt() else { return }

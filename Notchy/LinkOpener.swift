@@ -76,6 +76,25 @@ enum LinkOpener {
                 return .file(match)
             }
         }
+        return webAddress(text)
+    }
+
+    /// A web address written without its scheme, such as `example.app/r/CODE` or
+    /// `localhost:3000/admin`, as Claude often prints them. Only tried once no file
+    /// matched. The host must be lowercase, so `Notchy.app/Contents` stays a path.
+    static func webAddress(_ text: String) -> Target? {
+        var trimmed = Substring(text)
+        while let first = trimmed.first, "'\"`([<".contains(first) { trimmed.removeFirst() }
+        while let last = trimmed.last, "'\"`)]>,;.".contains(last) { trimmed.removeLast() }
+        let address = String(trimmed)
+        let local = #"^(localhost|127\.0\.0\.1)(:\d+)?(/\S*)?$"#
+        let domain = #"^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(:\d+)?(/\S*)?$"#
+        if address.range(of: local, options: .regularExpression) != nil {
+            return URL(string: "http://" + address).map(Target.url)
+        }
+        if address.range(of: domain, options: .regularExpression) != nil {
+            return URL(string: "https://" + address).map(Target.url)
+        }
         return nil
     }
 

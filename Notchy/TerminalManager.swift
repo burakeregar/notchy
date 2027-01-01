@@ -92,8 +92,11 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     private func handleMouseUp(_ event: NSEvent) {
         guard let down = lastMouseDown, down.windowWasKey,
               hypot(event.locationInWindow.x - down.location.x, event.locationInWindow.y - down.location.y) < 4,
-              event.modifierFlags.intersection([.command, .shift, .option, .control]).isEmpty,
+              // Option-click places the cursor too, even on a link (see linkClicked).
+              event.modifierFlags.intersection([.command, .shift, .control]).isEmpty,
               bounds.contains(convert(event.locationInWindow, from: nil)),
+              // Not on a control over the text (find bar, Jump to bottom).
+              superview.map({ hitTest($0.convert(event.locationInWindow, from: nil)) === self }) ?? true,
               window?.firstResponder === self else { return }
         // After the view has handled the event itself, so it's known whether this was a link.
         DispatchQueue.main.async { [weak self] in
@@ -112,20 +115,22 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     /// opens the link only when it is clearly meant as one: a single click, without
     /// dragging, in a panel that already had the focus. It waits a moment first, so
     /// double-clicking a word inside a path selects the word instead of opening it.
+    /// This holds in the prompt being edited too (a pasted screenshot path is worth
+    /// checking before sending it); Option-click places the cursor inside a link there.
     func linkClicked(_ link: String) {
         let directory = workingDirectory
         let event = NSApp.currentEvent
-        if (event?.modifierFlags ?? NSEvent.modifierFlags).contains(.command) {
+        let flags = event?.modifierFlags ?? NSEvent.modifierFlags
+        if flags.contains(.command) {
             LinkOpener.open(link, relativeTo: directory, commandClick: true, in: self)
             return
         }
+        guard !flags.contains(.option) else { return }
 
         guard let event, event.type == .leftMouseUp, event.clickCount == 1,
               let down = lastMouseDown, down.windowWasKey else { return }
         let moved = hypot(event.locationInWindow.x - down.location.x, event.locationInWindow.y - down.location.y)
         guard moved < 4 else { return }
-        // In text being edited a click places the cursor (see handleMouseUp).
-        guard !promptEditor.isOverPromptText(event) else { return }
 
         pendingLinkOpen?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -234,6 +239,29 @@ class ClickThroughTerminalView: LocalProcessTerminalView {
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
         positionJumpToBottomButton()
+    }
+
+    // MARK: - Find (Cmd+F)
+
+    /// SwiftTerm has its own find bar (case, regex and whole-word options, Return and
+    /// Shift+Return step through matches, Esc closes it), opened from the Find menu
+    /// commands. Notchy has no menu, so `TerminalPanel` calls these for the shortcuts.
+    func showFindBar() { performTextFinder(.showFindInterface) }
+    func findNextMatch() { performTextFinder(.nextMatch) }
+    func findPreviousMatch() { performTextFinder(.previousMatch) }
+
+    private func performTextFinder(_ action: NSTextFinder.Action) {
+        let item = NSMenuItem()
+        item.tag = action.rawValue
+        performTextFinderAction(item)
+    }
+
+    /// The find bar follows the system appearance; the terminal is always dark.
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        if subview is NSVisualEffectView {
+            subview.appearance = NSAppearance(named: .darkAqua)
+        }
     }
 
     @objc private func jumpToBottom() {
@@ -621,6 +649,11 @@ class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
     /// Whether a shell is currently running for this session.
     func hasTerminal(for sessionId: UUID) -> Bool {
         terminals[sessionId] != nil
+    }
+
+    /// The session's terminal view if it has been created, without starting one.
+    func existingTerminal(for sessionId: UUID) -> ClickThroughTerminalView? {
+        terminals[sessionId] as? ClickThroughTerminalView
     }
 
     /// - Parameter claudeConfigDir: Claude Code config directory for this tab's group
