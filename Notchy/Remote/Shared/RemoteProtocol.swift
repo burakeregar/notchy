@@ -195,6 +195,8 @@ nonisolated struct RemoteMacState: Codable, Equatable, Sendable {
     /// Expiry of the iOS build Notchy serves at /install, if any.
     var mobileBuildExpiresAt: Double?
     var mobileBuildVersion: String?
+    /// The Mac account's short name, to fill in the iPhone app's Screen Sharing sign-in.
+    var accountName: String?
 }
 
 nonisolated struct RemoteKeepAwake: Codable, Equatable, Sendable {

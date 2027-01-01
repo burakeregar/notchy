@@ -78,6 +78,7 @@ The server closes a socket that sends nothing for 60 seconds; clients send `{"ty
 | binary frame | tab UUID + bytes | Live output for an attached tab. Write it to the emulator as is |
 | `terminal.exited` | `tab` | The tab's shell ended |
 | `screen.started` | `screen` (`width`, `height` in video pixels; `pointWidth`, `pointHeight` of the display; `displayName`) | The screen stream (re)started or changed format. A binary parameter-sets payload follows, then frames from the next keyframe |
+| `mac.state` note | `mac.accountName` | The Mac account's short name, for the iPhone app's Unlock Mac sign-in |
 | `windows` | `apps`: `pid`, `name`, `bundleId`, `icon` (64×64 PNG, base64), `isActive`, `isHidden`, `windows` (`id`, `title`, `minimized`) | Reply to `windows.list`: the app in front first, then by the order of their windows on screen, then apps with windows elsewhere (another Space, minimized), then the rest. Window ids last until the next list |
 | `screen.state` | `screenState` (`locked`, `canControl`, `viewers`) | Sent when it changes: the Mac is locked (synthetic input can't unlock it), Notchy lacks Accessibility (watching still works), who is watching |
 | `screen.stopped` | `code`, `message` | The stream ended on the Mac's side: `screen_permission` (no Screen Recording), `mac_stopped` (Stop on the Mac), `screen_error` |

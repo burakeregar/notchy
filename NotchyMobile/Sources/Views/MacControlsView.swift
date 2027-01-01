@@ -56,6 +56,14 @@ private struct MacControlsForm: View {
                 }
             }
 
+            Section {
+                NavigationLink(value: Route.screenSharing(pairing.id)) {
+                    Label("Unlock Mac", systemImage: "lock.open.display")
+                }
+            } footer: {
+                Text("Types your Mac password on the lock screen through macOS Screen Sharing. Works even when Notchy isn't responding.")
+            }
+
             if let mac = connection.mac {
                 powerSection(mac)
                 keepAwakeSection(mac)

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02374AEB17813D79A3A88EBC /* MacScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B65368170A283693302915B /* MacScreenView.swift */; };
 		0E6DB4801370D04296A7B46B /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526B5C0AD5EFC199FE4BAA1E /* Components.swift */; };
+		2526CEF0248B55941684D1D3 /* ScreenSharingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15774C9B4A8CE16F6427E5A3 /* ScreenSharingView.swift */; };
 		2646C2838B2D93021F8872C2 /* DeviceKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC503965E93C69A193A37B /* DeviceKey.swift */; };
 		3108B34D2AFD0DEBE13723B1 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC5338486A6282AB0D39E2E /* RemoteProtocol.swift */; };
 		36EBFB329017681B209B13A0 /* ScreenCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9968E64C102E46103E0259 /* ScreenCanvas.swift */; };
@@ -22,9 +23,11 @@
 		54E1DFAC7AA10DED01A3D12D /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */; };
 		63E639EFB7BD1048C0280E83 /* KeyAccessoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE641B883F6891177711B77F /* KeyAccessoryView.swift */; };
 		78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */; };
+		811CE9A37177A00C53D5D1FA /* ScreenSharingSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA1EB12D420919C707BC3358 /* ScreenSharingSession.swift */; };
 		8923DED1AAC4EF3D15370E23 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */; };
 		94E3C077BE413F240E9CD904 /* WakeRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3A1B3558E8C29D7288EDDD /* WakeRelay.swift */; };
 		9F79EB41CF7F89049F46860F /* ScreenSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2B8CC07928139779579D6B /* ScreenSession.swift */; };
+		9FB3A361AECFFB1539C7F33E /* VNCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 201A129EB1C3F846EF84D59C /* VNCClient.swift */; };
 		BD9374525E9C29AB53665FB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 89E0E328ECF38DA13F650C67 /* SwiftTerm */; };
 		C1E7432CF12A0AF7D908485F /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208D7159C08CA98059A69F83 /* PairingView.swift */; };
 		CA59B7F25D5244954468925E /* MacsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B8CFC1798864EA8043C3205 /* MacsListView.swift */; };
@@ -42,7 +45,9 @@
 		07448DDC1C0FD84ED12CB41B /* LockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockOverlay.swift; sourceTree = "<group>"; };
 		07E5394DBEDEA8B632F4047D /* TerminalController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalController.swift; sourceTree = "<group>"; };
 		0D3CCDB2DDB27E13198215B6 /* ScreenDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenDecoder.swift; sourceTree = "<group>"; };
+		15774C9B4A8CE16F6427E5A3 /* ScreenSharingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSharingView.swift; sourceTree = "<group>"; };
 		1B8CFC1798864EA8043C3205 /* MacsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacsListView.swift; sourceTree = "<group>"; };
+		201A129EB1C3F846EF84D59C /* VNCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VNCClient.swift; sourceTree = "<group>"; };
 		208D7159C08CA98059A69F83 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
 		22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalScreen.swift; sourceTree = "<group>"; };
 		4B65368170A283693302915B /* MacScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacScreenView.swift; sourceTree = "<group>"; };
@@ -67,6 +72,7 @@
 		E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		E94506A2DF308CAFCF5A7511 /* WindowSwitcherSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSwitcherSheet.swift; sourceTree = "<group>"; };
 		F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManager.swift; sourceTree = "<group>"; };
+		FA1EB12D420919C707BC3358 /* ScreenSharingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSharingSession.swift; sourceTree = "<group>"; };
 		FE2B8CC07928139779579D6B /* ScreenSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -110,6 +116,16 @@
 			path = Security;
 			sourceTree = "<group>";
 		};
+		45ED828FCFF12257980FD80F /* ScreenSharing */ = {
+			isa = PBXGroup;
+			children = (
+				FA1EB12D420919C707BC3358 /* ScreenSharingSession.swift */,
+				15774C9B4A8CE16F6427E5A3 /* ScreenSharingView.swift */,
+				201A129EB1C3F846EF84D59C /* VNCClient.swift */,
+			);
+			path = ScreenSharing;
+			sourceTree = "<group>";
+		};
 		6BB73F9C38CAA11870D41401 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
@@ -117,6 +133,7 @@
 				7610A3DAB8D1EA8700FC0BDB /* App */,
 				D5599507EC00C287B715F377 /* Connection */,
 				EFA5618A21DF0B297EE25A76 /* Screen */,
+				45ED828FCFF12257980FD80F /* ScreenSharing */,
 				20A1464B0B67A4D2637C92F8 /* Security */,
 				068A4566B7BB6789FF1EB3BC /* Terminal */,
 				8921A3D697C093BD1D795BED /* Views */,
@@ -287,9 +304,12 @@
 				36EBFB329017681B209B13A0 /* ScreenCanvas.swift in Sources */,
 				4506ECD62081083F155D1FAF /* ScreenDecoder.swift in Sources */,
 				9F79EB41CF7F89049F46860F /* ScreenSession.swift in Sources */,
+				811CE9A37177A00C53D5D1FA /* ScreenSharingSession.swift in Sources */,
+				2526CEF0248B55941684D1D3 /* ScreenSharingView.swift in Sources */,
 				F3357A6634F7F0890B82202A /* TabsView.swift in Sources */,
 				E1DB116700B0704D2844A630 /* TerminalController.swift in Sources */,
 				78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */,
+				9FB3A361AECFFB1539C7F33E /* VNCClient.swift in Sources */,
 				94E3C077BE413F240E9CD904 /* WakeRelay.swift in Sources */,
 				46169D9346BE75515A75B73C /* WindowSwitcherSheet.swift in Sources */,
 			);

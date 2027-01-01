@@ -95,8 +95,15 @@ private struct ScreenContent: View {
             if session.phase == .streaming, let state = session.state {
                 if state.locked {
                     ScreenBanner(systemImage: "lock.fill",
-                                 text: "The Mac is locked. macOS doesn't accept remote typing on the lock screen, so unlock it at the Mac.",
+                                 text: "The Mac is locked. macOS ignores this screen's typing on the lock screen; Unlock Mac uses Screen Sharing, which it accepts.",
                                  tint: .yellow)
+                    NavigationLink(value: Route.screenSharing(connection.pairingId)) {
+                        Label("Unlock Mac", systemImage: "lock.open.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                    }
+                    .buttonStyle(.borderedProminent)
                 } else if !state.canControl {
                     ScreenBanner(systemImage: "hand.raised",
                                  text: "Watching only. To click and type, allow Notchy under Privacy & Security → Accessibility on the Mac.",

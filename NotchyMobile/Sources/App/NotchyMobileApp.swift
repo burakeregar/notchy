@@ -21,6 +21,7 @@ enum Route: Hashable {
     case terminal(mac: UUID, tab: UUID)
     case controls(UUID)
     case screen(UUID)
+    case screenSharing(UUID)
 }
 
 struct RootView: View {
@@ -36,6 +37,7 @@ struct RootView: View {
                     case .terminal(let mac, let tab): TerminalScreen(macId: mac, tabId: tab)
                     case .controls(let id): MacControlsView(macId: id)
                     case .screen(let id): MacScreenView(macId: id)
+                    case .screenSharing(let id): ScreenSharingView(macId: id)
                     }
                 }
         }
@@ -51,6 +53,10 @@ struct RootView: View {
         .task {
             guard let pairing = await DebugDemo.autoPair() else { return }
             path = [.mac(pairing.id)]
+            if ProcessInfo.processInfo.arguments.contains("-autoUnlock") {
+                path = [.mac(pairing.id), .screenSharing(pairing.id)]
+                return
+            }
             if ProcessInfo.processInfo.arguments.contains("-autoScreen") {
                 path = [.mac(pairing.id), .screen(pairing.id)]
                 return

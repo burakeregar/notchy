@@ -69,7 +69,8 @@ final class NotchyRemoteHost: RemoteHost {
             userIdleSeconds: remoteUserIdleSeconds(),
             otherClients: [],
             mobileBuildExpiresAt: build?.expiresAt,
-            mobileBuildVersion: build.map { [$0.version, $0.build.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ") }
+            mobileBuildVersion: build.map { [$0.version, $0.build.map { "(\($0))" }].compactMap { $0 }.joined(separator: " ") },
+            accountName: NSUserName()
         )
     }
 

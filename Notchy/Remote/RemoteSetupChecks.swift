@@ -105,9 +105,9 @@ final class RemoteSetupChecks {
                     actionTitle: "Open Sharing settings", actionURL: "x-apple.systempreferences:com.apple.Sharing-Settings.extension"))
         let vnc = await Self.portOpen(5900)
         list.append(vnc
-            ? Check(id: "screensharing", title: "Screen Sharing is on", state: .ok, detail: "Last-resort fallback to the whole screen.")
+            ? Check(id: "screensharing", title: "Screen Sharing is on", state: .ok, detail: "The iPhone app can unlock the Mac with it (Unlock Mac), even when Notchy isn't running.")
             : Check(id: "screensharing", title: "Screen Sharing is off", state: .warning,
-                    detail: "Turn it on as a last-resort way to see the whole Mac.",
+                    detail: "Turn it on so the iPhone app can unlock the Mac: its keyboard works on the lock screen, unlike Notchy's screen sharing. Under \"Allow access for\", only your account.",
                     actionTitle: "Open Sharing settings", actionURL: "x-apple.systempreferences:com.apple.Sharing-Settings.extension"))
 
         // Screen from the iPhone app
