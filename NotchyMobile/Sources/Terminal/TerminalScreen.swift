@@ -21,6 +21,8 @@ private struct TerminalScreenContent: View {
 
     @State private var controller: TerminalController?
     @Environment(\.openURL) private var openURL
+    @Environment(\.dismiss) private var dismiss
+    @State private var tabToClose: RemoteTab?
 
     private var tab: RemoteTab? { connection.tabs.first { $0.id == tabId } }
 
@@ -51,6 +53,15 @@ private struct TerminalScreenContent: View {
                     }
                 }
             }
+            if connection.canWrite, let tab {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button("Close Tab", systemImage: "xmark", role: .destructive) { tabToClose = tab }
+                }
+            }
+        }
+        .closeTabConfirmation($tabToClose) { tab in
+            connection.closeTab(tab.id)
+            dismiss()
         }
         .onAppear {
             if controller == nil {

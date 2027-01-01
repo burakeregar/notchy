@@ -31,6 +31,9 @@ private struct TabsList: View {
     var pairing: Pairing
 
     @State private var showRepair = false
+    /// Sections collapsed on this phone (independent of the groups collapsed on the Mac).
+    @State private var collapsed: Set<String> = []
+    @State private var tabToClose: RemoteTab?
 
     var body: some View {
         List {
@@ -45,34 +48,41 @@ private struct TabsList: View {
 
             ForEach(sections) { section in
                 Section {
-                    ForEach(section.tabs) { tab in
-                        NavigationLink(value: Route.terminal(mac: pairing.id, tab: tab.id)) {
-                            TabRow(tab: tab, canStart: connection.canWrite) {
-                                connection.startTab(tab.id)
+                    if !isCollapsed(section) {
+                        ForEach(section.tabs) { tab in
+                            NavigationLink(value: Route.terminal(mac: pairing.id, tab: tab.id)) {
+                                TabRow(tab: tab, canStart: connection.canWrite) {
+                                    connection.startTab(tab.id)
+                                }
                             }
-                        }
-                        .listRowBackground(tab.status == "waitingForInput" ? Color.orange.opacity(0.18) : nil)
-                        .swipeActions(edge: .leading) {
-                            if !tab.hasStarted && connection.canWrite {
-                                Button("Start") { connection.startTab(tab.id) }
-                                    .tint(.green)
+                            .listRowBackground(tab.status == "waitingForInput" ? Color.orange.opacity(0.18) : nil)
+                            .swipeActions(edge: .leading) {
+                                if !tab.hasStarted && connection.canWrite {
+                                    Button("Start") { connection.startTab(tab.id) }
+                                        .tint(.green)
+                                }
+                            }
+                            .swipeActions(edge: .trailing) {
+                                if connection.canWrite {
+                                    Button("Close", systemImage: "xmark") { tabToClose = tab }
+                                        .tint(.red)
+                                }
+                            }
+                            .contextMenu {
+                                if connection.canWrite {
+                                    if !tab.hasStarted {
+                                        Button("Start", systemImage: "play") { connection.startTab(tab.id) }
+                                    }
+                                    Button("Close Tab", systemImage: "xmark", role: .destructive) { tabToClose = tab }
+                                }
                             }
                         }
                     }
                 } header: {
-                    if let group = section.group {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(group.swiftUIColor)
-                                .frame(width: 10, height: 10)
-                            Text(group.name)
-                            if group.usesSeparateLogin {
-                                Image(systemName: "person.crop.circle")
-                                    .help("Separate Claude login")
-                            }
+                    if section.group != nil || sections.count > 1 {
+                        SectionHeader(section: section, isCollapsed: isCollapsed(section)) {
+                            toggle(section)
                         }
-                    } else if sections.count > 1 {
-                        Text("Tabs")
                     }
                 }
             }
@@ -87,12 +97,30 @@ private struct TabsList: View {
         .navigationTitle(pairing.macName)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                if connection.canWrite {
+                    NavigationLink(value: Route.screen(pairing.id)) {
+                        Label("Screen", systemImage: "display")
+                    }
+                }
                 NavigationLink(value: Route.controls(pairing.id)) {
                     Label("Mac Controls", systemImage: "slider.horizontal.3")
                 }
                 newTabMenu
             }
+            if sections.count > 1 {
+                ToolbarItem(placement: .secondaryAction) {
+                    if collapsed.isSuperset(of: sections.map(\.id)) {
+                        Button("Expand All", systemImage: "rectangle.expand.vertical") { setCollapsed([]) }
+                    } else {
+                        Button("Collapse All", systemImage: "rectangle.compress.vertical") {
+                            setCollapsed(Set(sections.map(\.id)))
+                        }
+                    }
+                }
+            }
         }
+        .onAppear { collapsed = Self.loadCollapsed(for: pairing.id) }
+        .closeTabConfirmation($tabToClose) { connection.closeTab($0.id) }
         .refreshable { connection.reconnectNow() }
         .sheet(isPresented: $showRepair) {
             PairingView(replacing: pairing)
@@ -122,6 +150,30 @@ private struct TabsList: View {
         }
     }
 
+    // MARK: - Collapsing
+
+    /// Only a section with a header can be collapsed (a lone ungrouped section has none).
+    private func isCollapsed(_ section: TabSection) -> Bool {
+        collapsed.contains(section.id) && (section.group != nil || sections.count > 1)
+    }
+
+    private func toggle(_ section: TabSection) {
+        var next = collapsed
+        if next.contains(section.id) { next.remove(section.id) } else { next.insert(section.id) }
+        setCollapsed(next)
+    }
+
+    private func setCollapsed(_ next: Set<String>) {
+        withAnimation(.snappy(duration: 0.25)) { collapsed = next }
+        UserDefaults.standard.set(Array(next), forKey: Self.collapsedKey(pairing.id))
+    }
+
+    private static func collapsedKey(_ macId: UUID) -> String { "collapsedSections.\(macId.uuidString)" }
+
+    private static func loadCollapsed(for macId: UUID) -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: collapsedKey(macId)) ?? [])
+    }
+
     /// Ungrouped tabs first, then each group in the Mac's order; tab order within each is kept.
     private var sections: [TabSection] {
         let known = Set(connection.groups.map(\.id))
@@ -133,6 +185,81 @@ private struct TabsList: View {
             if !tabs.isEmpty { result.append(TabSection(id: group.id.uuidString, group: group, tabs: tabs)) }
         }
         return result
+    }
+}
+
+extension View {
+    /// Asks before closing a tab: it ends the shell and whatever is running in it.
+    func closeTabConfirmation(_ tab: Binding<RemoteTab?>, onClose: @escaping (RemoteTab) -> Void) -> some View {
+        confirmationDialog(
+            "Close \u{201C}\(tab.wrappedValue?.name ?? "")\u{201D}?",
+            isPresented: Binding(get: { tab.wrappedValue != nil }, set: { if !$0 { tab.wrappedValue = nil } }),
+            titleVisibility: .visible,
+            presenting: tab.wrappedValue
+        ) { item in
+            Button("Close Tab", role: .destructive) { onClose(item) }
+        } message: { item in
+            Text(item.status == "working"
+                 ? "Claude is still working in it. Closing ends the tab's shell and everything running in it, as on the Mac."
+                 : "Closing ends the tab's shell and everything running in it, as on the Mac.")
+        }
+    }
+}
+
+/// A section header that collapses and expands its tabs. While collapsed it counts the
+/// tabs, and the ones waiting for an answer or working, so nothing urgent is hidden.
+private struct SectionHeader: View {
+    var section: TabSection
+    var isCollapsed: Bool
+    var onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+                    .foregroundStyle(.secondary)
+                if let group = section.group {
+                    Circle()
+                        .fill(group.swiftUIColor)
+                        .frame(width: 10, height: 10)
+                    Text(group.name)
+                    if group.usesSeparateLogin {
+                        Image(systemName: "person.crop.circle")
+                            .accessibilityLabel("Separate Claude login")
+                    }
+                } else {
+                    Text("Tabs")
+                }
+                Spacer(minLength: 8)
+                if isCollapsed { summary }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(isCollapsed ? "Shows the tabs" : "Hides the tabs")
+    }
+
+    @ViewBuilder private var summary: some View {
+        let waiting = section.tabs.filter { $0.hasStarted && $0.status == "waitingForInput" }.count
+        let working = section.tabs.filter { $0.hasStarted && $0.status == "working" }.count
+        HStack(spacing: 8) {
+            if waiting > 0 {
+                Label("\(waiting)", systemImage: "exclamationmark.bubble.fill")
+                    .foregroundStyle(.orange)
+                    .accessibilityLabel("\(waiting) waiting")
+            }
+            if working > 0 {
+                Label("\(working)", systemImage: "ellipsis")
+                    .foregroundStyle(.blue)
+                    .accessibilityLabel("\(working) working")
+            }
+            Text(section.tabs.count == 1 ? "1 tab" : "\(section.tabs.count) tabs")
+                .foregroundStyle(.secondary)
+        }
+        .font(.caption.weight(.semibold))
+        .labelStyle(.titleAndIcon)
     }
 }
 

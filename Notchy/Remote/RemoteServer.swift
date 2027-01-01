@@ -16,6 +16,8 @@ protocol RemoteHost: AnyObject {
     func remoteApplyGrid(_ tab: UUID, cols: Int?, rows: Int?)
     func remoteInput(_ tab: UUID, data: Data)
     func remoteCreateTab(groupId: UUID?)
+    /// Closes the tab like its close button on the Mac: ends its shell and removes it.
+    func remoteCloseTab(_ tab: UUID)
     func remoteSelectTab(_ tab: UUID)
     func remoteSetKeepAwake(_ value: String)
     func remoteSetRemoteReady(_ on: Bool)
@@ -23,6 +25,21 @@ protocol RemoteHost: AnyObject {
     /// Remote control of a tab began or ended (for the banner in the Mac panel).
     func remoteControllerChanged(_ tab: UUID, deviceName: String?)
     func remoteClientsChanged()
+}
+
+/// Captures and encodes the screen and injects remote input. Notchy's is `ScreenShare`.
+/// Called on the main queue; it reports back through `RemoteServer.screenStarted`,
+/// `screenFrame` and `screenStopped`, also on the main queue.
+protocol RemoteScreenSource: AnyObject {
+    func startScreen(maxWidth: Int, fps: Int, bitrate: Int)
+    func stopScreen()
+    func requestKeyframe()
+    /// Nil when the input was posted, else an error to send back.
+    func injectScreenInput(_ input: RemoteScreenInput) -> (code: String, message: String)?
+    var screenLocked: Bool { get }
+    var canControlScreen: Bool { get }
+    /// The devices watching changed (for the indicator on the Mac).
+    func screenViewersChanged(_ names: [String])
 }
 
 struct RemoteServerConfig {
@@ -59,6 +76,11 @@ final class RemoteClient {
     var attached: [UUID: (cols: Int, rows: Int)] = [:]
     /// Tabs whose output was dropped because the client fell behind; resynced on drain.
     var overflowed: Set<UUID> = []
+    /// Receives the screen stream.
+    var watchingScreen = false
+    /// Frames are skipped until the next keyframe (just started, or it fell behind).
+    var screenNeedsKeyframe = true
+    var lastScreenState: RemoteScreenState?
 
     init(socket: WebSocketConnection, host: String) {
         self.socket = socket
@@ -76,6 +98,9 @@ final class RemoteClient {
 @Observable
 final class RemoteServer {
     @ObservationIgnored weak var host: RemoteHost?
+    @ObservationIgnored weak var screenSource: RemoteScreenSource?
+    /// Devices watching the screen right now.
+    private(set) var screenViewers: [String] = []
     @ObservationIgnored let config: RemoteServerConfig
     let devices: RemoteDeviceStore
     let pairing = PairingCodes()
@@ -93,11 +118,16 @@ final class RemoteServer {
     @ObservationIgnored private var lastStateSent: [UUID: Data] = [:]
     @ObservationIgnored private var timer: DispatchSourceTimer?
     @ObservationIgnored private var installTokens: [String: (expires: Date, deviceId: String)] = [:]
+    @ObservationIgnored private var screenInfo: RemoteScreenInfo?
+    @ObservationIgnored private var screenParameterSets: Data?
+    @ObservationIgnored private var lastKeyframeRequest = Date.distantPast
 
     static let handBackDelay: TimeInterval = 10
     static let autoControlIdleSeconds: Double = 120
     static let maxPendingBytes = 2 * 1024 * 1024
     static let maxClients = 32
+    /// A screen viewer with more than this queued misses frames until it catches up.
+    static let screenMaxPendingBytes = 768 * 1024
     /// Message size limit until a client has authenticated.
     static let preAuthMaxMessageBytes = 16 * 1024
 
@@ -131,6 +161,7 @@ final class RemoteServer {
         timer = nil
         for client in clients.values { client.socket.close(code: 1001, reason: "Remote access turned off") }
         clients.removeAll()
+        endScreenIfUnwatched()
         for tab in Array(controllers.keys) { releaseToMac(tab, notify: false) }
         controllers.removeAll()
         attachedCount.removeAll()
@@ -370,6 +401,7 @@ final class RemoteServer {
     private func clientClosed(_ client: RemoteClient) {
         guard clients.removeValue(forKey: client.id) != nil else { return }
         for tab in client.attached.keys { detach(tab, client: client) }
+        stopWatchingScreen(client)
         if let device = client.device {
             RemoteAudit.log("disconnected after \(Int(Date().timeIntervalSince(client.connectedAt)))s", device: device)
         }
@@ -494,6 +526,13 @@ final class RemoteServer {
             guard requireFull(client) else { return }
             host?.remoteCreateTab(groupId: message.groupId)
             stateChanged()
+        case "tab.close":
+            guard let tab = message.tab, requireFull(client) else { return }
+            guard let name = host?.remoteTabs().first(where: { $0.id == tab })?.name else { return noSuchTab(client) }
+            forgetTab(tab)
+            host?.remoteCloseTab(tab)
+            RemoteAudit.log("closed tab \(name)", device: client.device)
+            stateChanged()
         case "tab.select":
             guard let tab = message.tab, requireFull(client) else { return }
             host?.remoteSelectTab(tab)
@@ -506,6 +545,20 @@ final class RemoteServer {
             guard let on = message.on, requireFull(client) else { return }
             host?.remoteSetRemoteReady(on)
             stateChanged()
+        case "screen.start":
+            guard requireFull(client) else { return }
+            startWatchingScreen(client, message: message)
+        case "screen.stop":
+            stopWatchingScreen(client)
+        case "screen.keyframe":
+            guard client.watchingScreen else { return }
+            client.screenNeedsKeyframe = true
+            requestScreenKeyframe(force: true)
+        case "screen.input":
+            guard requireFull(client), client.watchingScreen, let input = message.input else { return }
+            if let failure = screenSource?.injectScreenInput(input) {
+                client.socket.send(json: errorMessage(failure.code, failure.message))
+            }
         case "install.request":
             guard requireFull(client) else { return }
             sendInstallLink(to: client)
@@ -532,6 +585,134 @@ final class RemoteServer {
             takeControl(tab, client: client)
         }
         host?.remoteInput(tab, data: payload)
+    }
+
+    // MARK: - Screen sharing
+
+    private func startWatchingScreen(_ client: RemoteClient, message: ClientMessage) {
+        guard let source = screenSource else {
+            client.socket.send(json: errorMessage("screen_unavailable", "This Mac can't share its screen."))
+            return
+        }
+        if !client.watchingScreen {
+            client.watchingScreen = true
+            RemoteAudit.log("screen sharing started", device: client.device)
+            screenViewersUpdated()
+        }
+        client.screenNeedsKeyframe = true
+        client.lastScreenState = nil
+        source.startScreen(
+            maxWidth: min(max(message.maxWidth ?? 1920, 480), 3840),
+            fps: min(max(message.fps ?? 30, 5), 60),
+            bitrate: min(max(message.bitrate ?? 6000, 300), 40000)
+        )
+        // A stream already running: send what a new viewer needs, then a fresh keyframe.
+        if let info = screenInfo, let sets = screenParameterSets {
+            sendScreenStarted(to: client, info: info, parameterSets: sets)
+        }
+        requestScreenKeyframe(force: true)
+        sendScreenState(to: client)
+    }
+
+    private func stopWatchingScreen(_ client: RemoteClient) {
+        guard client.watchingScreen else { return }
+        client.watchingScreen = false
+        RemoteAudit.log("screen sharing stopped", device: client.device)
+        screenViewersUpdated()
+        endScreenIfUnwatched()
+    }
+
+    private var screenWatchers: [RemoteClient] {
+        clients.values.filter { $0.isReady && $0.watchingScreen }
+    }
+
+    private func endScreenIfUnwatched() {
+        guard screenWatchers.isEmpty else { return }
+        screenSource?.stopScreen()
+        screenInfo = nil
+        screenParameterSets = nil
+    }
+
+    private func screenViewersUpdated() {
+        screenViewers = screenWatchers.sorted { $0.connectedAt < $1.connectedAt }.compactMap { $0.device?.name }
+        screenSource?.screenViewersChanged(screenViewers)
+        for client in screenWatchers { sendScreenState(to: client) }
+    }
+
+    private func requestScreenKeyframe(force: Bool) {
+        let now = Date()
+        guard force || now.timeIntervalSince(lastKeyframeRequest) > 1 else { return }
+        lastKeyframeRequest = now
+        screenSource?.requestKeyframe()
+    }
+
+    private func sendScreenStarted(to client: RemoteClient, info: RemoteScreenInfo, parameterSets: Data) {
+        var started = ServerMessage(type: "screen.started")
+        started.screen = info
+        client.socket.send(json: started)
+        client.socket.send(binary: RemoteProtocol.screenFrame(kind: .parameterSets, flags: 0, time: 0, data: parameterSets))
+        client.screenNeedsKeyframe = true
+    }
+
+    private func sendScreenState(to client: RemoteClient) {
+        guard client.watchingScreen, let source = screenSource else { return }
+        let state = RemoteScreenState(locked: source.screenLocked, canControl: source.canControlScreen, viewers: screenViewers)
+        guard state != client.lastScreenState else { return }
+        client.lastScreenState = state
+        var message = ServerMessage(type: "screen.state")
+        message.screenState = state
+        client.socket.send(json: message)
+    }
+
+    /// The stream (re)started, or its encoding changed: every viewer needs the new format.
+    func screenStarted(_ info: RemoteScreenInfo, parameterSets: [Data]) {
+        let packed = RemoteProtocol.packParameterSets(parameterSets)
+        screenInfo = info
+        screenParameterSets = packed
+        for client in screenWatchers { sendScreenStarted(to: client, info: info, parameterSets: packed) }
+    }
+
+    /// One encoded frame (AVCC). Viewers that are behind, or waiting for a keyframe, skip it.
+    func screenFrame(_ data: Data, keyframe: Bool, time: UInt64) {
+        let watchers = screenWatchers
+        guard !watchers.isEmpty else { return }
+        let frame = RemoteProtocol.screenFrame(kind: .frame, flags: keyframe ? RemoteProtocol.screenKeyframeFlag : 0, time: time, data: data)
+        var wantKeyframe = false
+        for client in watchers {
+            if client.screenNeedsKeyframe && !keyframe {
+                wantKeyframe = true
+                continue
+            }
+            if client.socket.pendingBytes > Self.screenMaxPendingBytes {
+                client.screenNeedsKeyframe = true
+                wantKeyframe = true
+                continue
+            }
+            client.socket.send(binary: frame)
+            if keyframe { client.screenNeedsKeyframe = false }
+        }
+        if wantKeyframe { requestScreenKeyframe(force: false) }
+    }
+
+    /// The stream ended on the Mac's side (permission missing, stopped at the Mac, an error).
+    func screenStopped(code: String, message: String) {
+        var stopped = ServerMessage(type: "screen.stopped")
+        stopped.code = code
+        stopped.message = message
+        for client in screenWatchers {
+            client.socket.send(json: stopped)
+            client.watchingScreen = false
+            RemoteAudit.log("screen sharing ended (\(code))", device: client.device)
+        }
+        screenInfo = nil
+        screenParameterSets = nil
+        screenViewersUpdated()
+    }
+
+    /// Stops every viewer (the Stop button on the Mac).
+    func stopScreenSharing() {
+        screenStopped(code: "mac_stopped", message: "Screen sharing was stopped on the Mac.")
+        screenSource?.stopScreen()
     }
 
     // MARK: - Terminals and control
@@ -572,6 +753,20 @@ final class RemoteServer {
             sendSnapshot(tab, to: client)
         }
         stateChanged()
+    }
+
+    /// A tab is being closed: tell the clients watching it and drop everything kept for it.
+    private func forgetTab(_ tab: UUID) {
+        var exited = ServerMessage(type: "terminal.exited")
+        exited.tab = tab
+        for client in clients.values where client.attached.removeValue(forKey: tab) != nil {
+            client.overflowed.remove(tab)
+            client.socket.send(json: exited)
+        }
+        attachedCount.removeValue(forKey: tab)
+        controllers.removeValue(forKey: tab)
+        handBackWork.removeValue(forKey: tab)?.cancel()
+        snapshotWork.removeValue(forKey: tab)?.cancel()
     }
 
     private func detach(_ tab: UUID, client: RemoteClient) {
@@ -674,6 +869,7 @@ final class RemoteServer {
             }
         }
         installTokens = installTokens.filter { $0.value.expires > now }
+        for client in screenWatchers { sendScreenState(to: client) }
         broadcastState()
     }
 

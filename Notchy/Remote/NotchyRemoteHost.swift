@@ -120,6 +120,12 @@ final class NotchyRemoteHost: RemoteHost {
         store.createQuickSession(inGroup: groupId)
     }
 
+    func remoteCloseTab(_ tab: UUID) {
+        guard remoteTabExists(tab) else { return }
+        Log.info("Closing tab \(tab) from a remote client", category: "remote")
+        store.closeSession(tab)
+    }
+
     func remoteSelectTab(_ tab: UUID) {
         guard remoteTabExists(tab) else { return }
         store.selectSession(tab)

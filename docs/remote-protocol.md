@@ -77,6 +77,9 @@ The server closes a socket that sends nothing for 60 seconds; clients send `{"ty
 | `terminal.snapshot` | `tab`, `cols`, `rows`, `data`, `mode`, `controller`, `controllerName` | Recreates the terminal: the client resets its emulator, sets it to `cols`×`rows`, then writes `data` (ANSI text). `data` starts with `ESC c` and ends by restoring the cursor position and the modes that matter (alternate screen, bracketed paste, application cursor keys, hidden cursor). Sent after every `terminal.attach` (also on a tab that is already attached, so attaching again is how a client asks for a fresh copy), after any size change, and after output was dropped because the client was too slow |
 | binary frame | tab UUID + bytes | Live output for an attached tab. Write it to the emulator as is |
 | `terminal.exited` | `tab` | The tab's shell ended |
+| `screen.started` | `screen` (`width`, `height` in video pixels; `pointWidth`, `pointHeight` of the display; `displayName`) | The screen stream (re)started or changed format. A binary parameter-sets payload follows, then frames from the next keyframe |
+| `screen.state` | `screenState` (`locked`, `canControl`, `viewers`) | Sent when it changes: the Mac is locked (synthetic input can't unlock it), Notchy lacks Accessibility (watching still works), who is watching |
+| `screen.stopped` | `code`, `message` | The stream ended on the Mac's side: `screen_permission` (no Screen Recording), `mac_stopped` (Stop on the Mac), `screen_error` |
 | `install` | `url`, `expiresAt` | Answer to `install.request`: an `itms-services://` link valid for 10 minutes |
 | `error` | `code`, `message` | A request failed (`forbidden` for a `view` device, `no_such_tab`, `bad_request`, `no_build`) |
 | `pong` | | |
@@ -97,9 +100,14 @@ Every non-optional field of `RemoteTab` and `RemoteMacState` is always present (
 | binary frame | tab UUID + bytes | full | Keyboard input for the tab, exactly as a terminal would send it (`\r` for Return, `\u{1b}` for Esc, `\u{3}` for Ctrl-C, `\u{1b}[A` for Up). Input from a client in view mode also takes control. A frame that holds nothing but terminal replies (device attributes `CSI … c`, cursor position `CSI … R`, status `CSI … n`, mode reports `CSI … $y`, focus `CSI I`/`CSI O`, OSC color replies, DCS strings) is dropped: the client's emulator answering the program's queries must neither reach the shell twice nor count as typing. Clients should still avoid sending them |
 | `tab.start` | `tab` | full | Start a restored tab's terminal (resumes its Claude conversation) |
 | `tab.create` | `groupId` (optional) | full | New tab, like the + button |
+| `tab.close` | `tab` | full | Close the tab like its close button on the Mac: ends its shell and whatever runs in it, and removes the tab. Clients attached to it get `terminal.exited`; the Claude conversation stays resumable with `claude --resume`. Logged in remote.log |
 | `tab.select` | `tab` | full | Select the tab in the Mac panel too |
 | `keepAwake.set` | `keepAwake`: `off`, `on`, `1`, `3`, `5` | full | Keep Awake from the status item menu (hours for the timed options) |
 | `remoteReady.set` | `on` | full | Remote Ready mode |
+| `screen.start` | `maxWidth` (480–3840, default 1920), `fps` (5–60, default 30), `bitrate` (kbit/s, 300–40000, default 6000) | full | Watch the main display. Sent again to change the settings |
+| `screen.stop` | | full | Stop watching (also implied by disconnecting). Capture stops when nobody watches |
+| `screen.keyframe` | | full | Ask for a keyframe (after a decoding error) |
+| `screen.input` | `input`: `kind` (`move`, `down`, `up`, `click`, `scroll`, `key`, `text`), `x`, `y` (fractions of the display from its top-left), `button` (`left`/`right`), `clickCount`, `dx`/`dy` (scroll: finger movement in display points, content follows the finger), `key` (named key or one character), `modifiers` (`command`, `shift`, `option`, `control`), `text` | full, while watching | Pointer and keyboard on the Mac. Errors: `screen_accessibility` when Notchy lacks the Accessibility permission |
 | `install.request` | | full | Ask for an install link for the iOS app |
 | `ping` | | view | |
 
@@ -109,6 +117,19 @@ Every non-optional field of `RemoteTab` and `RemoteMacState` is always present (
 - In `control` mode the server resizes the tab to the client's size before the snapshot, so they match.
 - When control moves (another client takes it, the Mac user presses a key in that tab, or the 10-second hand-back), every attached client gets a fresh `terminal.snapshot` with the new size, `mode` and `controller`.
 - Claude Code redraws its whole screen after a size change, so the picture settles a moment after the snapshot.
+
+## Screen stream
+
+Binary frames whose 16-byte id is `5C2EE000-0000-4000-8000-000000000001` carry the screen instead of a tab's output. The payload after the id is:
+
+| Bytes | Meaning |
+|---|---|
+| 1 | kind: `1` parameter sets, `2` frame |
+| 1 | flags: bit 0 set on a keyframe |
+| 8 | presentation time in microseconds, big-endian |
+| rest | kind 1: H.264 SPS then PPS, each as a 2-byte big-endian length and its bytes. Kind 2: one H.264 access unit in AVCC form (4-byte big-endian length before each NAL unit) |
+
+The Mac captures with ScreenCaptureKit only when the screen changes and encodes with VideoToolbox in low-latency mode (no frame reordering). A viewer gets a keyframe when it starts and whenever it asks; a viewer with more than 768 KB queued skips frames until the next keyframe, which the server then requests. Only full-access devices can watch or send input, and starting and stopping are logged in remote.log. While anyone watches, a bar on the Mac names the viewers and has a Stop button, and the display is kept awake.
 
 ## Install flow for the iOS app
 

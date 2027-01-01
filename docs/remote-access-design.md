@@ -19,7 +19,9 @@ Status: built, 2027-01-01 (all phases). The wire format is in [remote-protocol.m
 | — | `scripts/wake-relay.py`: the optional Wake-on-LAN relay, standard library only |
 | — | Debug builds only: `NOTCHY_REMOTE_DEV_NO_TAILSCALE=1` serves plain loopback without identity checks or `tailscale serve`, and `NOTCHY_REMOTE_SUPPORT_DIR` moves the device file, socket and log, so a test copy never touches the real setup. The iOS Debug build takes `-autoPair http://127.0.0.1:<port>/pair#CODE` for the simulator |
 | — | Security review fixes (2027-01-01): the Mac has an identity key that the iOS app pins at pairing and checks on each handshake; the serve entry is removed at quit; the scope is chosen on the Mac with the code; view devices can't start tabs; request, connection and message limits before authentication; exact `Host` check. A `unix:` serve target would have been better than a loopback port, but the Tailscale Mac app is sandboxed and answers 502 for any Unix socket (tested with 1.104.5) |
-| Not built | Tab close or restart from the phone, push notifications, a remote glyph in the notch pill (the status item menu and a banner over the controlled terminal show it instead) |
+| Added later | Closing a tab from the iPhone app (swipe, long press, or the terminal's … menu, after a confirmation), for full-access devices only and logged in remote.log. Groups collapse on the phone, remembered per Mac and separate from the Mac's own collapse |
+| Added later: screen | The iPhone app shows the Mac's main display and controls it (tap to click, hold and move to drag, two-finger drag to scroll, two-finger tap to right-click, pinch to zoom, keyboard with a key bar). `ScreenShare` captures with ScreenCaptureKit and encodes H.264 with VideoToolbox; `ScreenInput` posts events with CGEvent. It goes over the same authenticated WebSocket, for full-access devices only, and needs the Screen Recording and Accessibility permissions. It can't unlock a locked Mac (macOS ignores synthetic input on the lock screen); a viewer for macOS Screen Sharing, which can, is planned as a second step |
+| Not built | Restarting a terminal from the phone, push notifications, a remote glyph in the notch pill (the status item menu and a banner over the controlled terminal show it instead) |
 
 ## Goal
 
@@ -147,7 +149,7 @@ One WebSocket per client. JSON text frames for control; binary frames for termin
 | `remoteReady.set {on}` | full | See [Remote Ready](#remote-ready-mode) |
 | `ping` | view | Keepalive every 20 s; the server drops silent sockets after 60 s |
 
-Closing a tab and restarting a terminal are left out of v1; they are rare from a phone and costly by mistake.
+Restarting a terminal is left out: it is rare from a phone and costly by mistake. Closing a tab was added after v1 (`tab.close`), behind a confirmation on the phone.
 
 ## Terminal mirroring
 

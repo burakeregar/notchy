@@ -25,6 +25,7 @@ final class RemoteAccess {
     let tailscale = TailscaleBridge.shared
 
     @ObservationIgnored private let host = NotchyRemoteHost()
+    @ObservationIgnored private let screenShare = ScreenShare()
     @ObservationIgnored private var localPort: UInt16
     @ObservationIgnored private var statusTimer: Timer?
     @ObservationIgnored private var started = false
@@ -78,6 +79,8 @@ final class RemoteAccess {
         server = RemoteServer(config: config, devices: devices)
         host.server = server
         server.host = host
+        screenShare.server = server
+        server.screenSource = screenShare
     }
 
     /// At launch.

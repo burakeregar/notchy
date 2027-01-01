@@ -12,6 +12,17 @@ protocol TerminalSink: AnyObject {
     func connectionLost()
 }
 
+/// Receives the screen stream (see ScreenSession). Held weakly by the connection.
+protocol ScreenSink: AnyObject {
+    /// screen.started, screen.state or screen.stopped.
+    func screenMessage(_ message: ServerMessage)
+    /// A binary screen payload (parameter sets or a frame).
+    func screenPayload(_ payload: Data)
+    func screenError(code: String, message: String)
+    func connectionReady()
+    func connectionLost()
+}
+
 /// The live WebSocket to one paired Mac: handshake, state, terminal routing, keepalive
 /// and reconnecting.
 @Observable
@@ -53,6 +64,7 @@ final class MacConnection {
     @ObservationIgnored private var pingTask: Task<Void, Never>?
     @ObservationIgnored private var lastReceived = Date()
     @ObservationIgnored private var sinks: [UUID: WeakSink] = [:]
+    @ObservationIgnored weak var screenSink: ScreenSink?
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
     /// Sent in hello; the Mac signs it with its identity key.
     @ObservationIgnored private var clientNonce = ""
@@ -208,6 +220,10 @@ final class MacConnection {
 
     private func handleBinary(_ data: Data) {
         guard let frame = RemoteProtocol.parseBinaryFrame(data) else { return }
+        if frame.tab == RemoteProtocol.screenStreamId {
+            screenSink?.screenPayload(frame.payload)
+            return
+        }
         sinks[frame.tab]?.sink?.handleOutput(frame.payload)
     }
 
@@ -232,6 +248,7 @@ final class MacConnection {
             scope = message.scope
             startPinging()
             for entry in sinks.values { entry.sink?.connectionReady() }
+            screenSink?.connectionReady()
         case "state":
             if let tabs = message.tabs { self.tabs = tabs }
             if let groups = message.groups { self.groups = groups }
@@ -246,6 +263,8 @@ final class MacConnection {
             if let tab = message.tab { sinks[tab]?.sink?.handleSnapshot(message) }
         case "terminal.exited":
             if let tab = message.tab { sinks[tab]?.sink?.handleExited() }
+        case "screen.started", "screen.state", "screen.stopped":
+            screenSink?.screenMessage(message)
         case "install":
             if let text = message.url, let url = URL(string: text) { installURL = url }
         case "error":
@@ -275,6 +294,15 @@ final class MacConnection {
     }
 
     private func handleError(code: String, message: String, signature: String?) {
+        if code.hasPrefix("screen_"), let screenSink {
+            screenSink.screenError(code: code, message: message)
+            return
+        }
+        // A Notchy from before screen sharing doesn't know the screen.* messages.
+        if code == "bad_request", message.contains("screen."), let screenSink {
+            screenSink.screenError(code: "screen_unsupported", message: "Update Notchy on the Mac to share its screen.")
+            return
+        }
         switch code {
         case "unknown_device":
             // Before the handshake finishes, only believe it when the Mac signed it, so an
@@ -386,6 +414,7 @@ final class MacConnection {
 
     private func notifyLost() {
         for entry in sinks.values { entry.sink?.connectionLost() }
+        screenSink?.connectionLost()
     }
 
     private func startPinging() {
@@ -458,6 +487,19 @@ final class MacConnection {
 
     func startTab(_ tab: UUID) {
         var message = ClientMessage(type: "tab.start")
+        message.tab = tab
+        send(message)
+    }
+
+    func sendScreenInput(_ input: RemoteScreenInput) {
+        var message = ClientMessage(type: "screen.input")
+        message.input = input
+        send(message)
+    }
+
+    /// Closes the tab on the Mac, like its close button there.
+    func closeTab(_ tab: UUID) {
+        var message = ClientMessage(type: "tab.close")
         message.tab = tab
         send(message)
     }

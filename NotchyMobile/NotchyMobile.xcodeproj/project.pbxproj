@@ -7,12 +7,15 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		02374AEB17813D79A3A88EBC /* MacScreenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B65368170A283693302915B /* MacScreenView.swift */; };
 		0E6DB4801370D04296A7B46B /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526B5C0AD5EFC199FE4BAA1E /* Components.swift */; };
 		2646C2838B2D93021F8872C2 /* DeviceKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC503965E93C69A193A37B /* DeviceKey.swift */; };
 		3108B34D2AFD0DEBE13723B1 /* RemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC5338486A6282AB0D39E2E /* RemoteProtocol.swift */; };
+		36EBFB329017681B209B13A0 /* ScreenCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D9968E64C102E46103E0259 /* ScreenCanvas.swift */; };
 		390E68E6CFF6E03DB7DDEF6E /* PairingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C90A596734908C9C0BE115C /* PairingClient.swift */; };
 		3A4B29E122A0FA6A186B0B64 /* MacControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D1A35157D2D61939A88BBB /* MacControlsView.swift */; };
 		44B615E2B430910307C4EB58 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B715AF51962D2E26B1F8E94 /* KeychainStore.swift */; };
+		4506ECD62081083F155D1FAF /* ScreenDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D3CCDB2DDB27E13198215B6 /* ScreenDecoder.swift */; };
 		4D7DACD579256383E25F3BD7 /* MacConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9664CF8A5BA139CA5650BD22 /* MacConnection.swift */; };
 		51F7918515D33CBAEED83958 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDFA12E14201D6E67D20177 /* Pairing.swift */; };
 		54E1DFAC7AA10DED01A3D12D /* ConnectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */; };
@@ -20,6 +23,7 @@
 		78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */; };
 		8923DED1AAC4EF3D15370E23 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */; };
 		94E3C077BE413F240E9CD904 /* WakeRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D3A1B3558E8C29D7288EDDD /* WakeRelay.swift */; };
+		9F79EB41CF7F89049F46860F /* ScreenSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE2B8CC07928139779579D6B /* ScreenSession.swift */; };
 		BD9374525E9C29AB53665FB6 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = 89E0E328ECF38DA13F650C67 /* SwiftTerm */; };
 		C1E7432CF12A0AF7D908485F /* PairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 208D7159C08CA98059A69F83 /* PairingView.swift */; };
 		CA59B7F25D5244954468925E /* MacsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B8CFC1798864EA8043C3205 /* MacsListView.swift */; };
@@ -36,10 +40,13 @@
 /* Begin PBXFileReference section */
 		07448DDC1C0FD84ED12CB41B /* LockOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockOverlay.swift; sourceTree = "<group>"; };
 		07E5394DBEDEA8B632F4047D /* TerminalController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalController.swift; sourceTree = "<group>"; };
+		0D3CCDB2DDB27E13198215B6 /* ScreenDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenDecoder.swift; sourceTree = "<group>"; };
 		1B8CFC1798864EA8043C3205 /* MacsListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacsListView.swift; sourceTree = "<group>"; };
 		208D7159C08CA98059A69F83 /* PairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingView.swift; sourceTree = "<group>"; };
 		22C65EC62103CC5B1F9D2C83 /* TerminalScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalScreen.swift; sourceTree = "<group>"; };
+		4B65368170A283693302915B /* MacScreenView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacScreenView.swift; sourceTree = "<group>"; };
 		4B715AF51962D2E26B1F8E94 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
+		4D9968E64C102E46103E0259 /* ScreenCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCanvas.swift; sourceTree = "<group>"; };
 		526B5C0AD5EFC199FE4BAA1E /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		5C15987E843550AD6DEF3DC0 /* NotchyMobile.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = NotchyMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5C985B928CE33F533F2290BE /* DebugDemo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugDemo.swift; sourceTree = "<group>"; };
@@ -58,6 +65,7 @@
 		CE641B883F6891177711B77F /* KeyAccessoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyAccessoryView.swift; sourceTree = "<group>"; };
 		E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F3BC8C6BCDC708846E8EE126 /* ConnectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionManager.swift; sourceTree = "<group>"; };
+		FE2B8CC07928139779579D6B /* ScreenSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSession.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -106,6 +114,7 @@
 				E26A73DE1CD8EE20F04FE24C /* Assets.xcassets */,
 				7610A3DAB8D1EA8700FC0BDB /* App */,
 				D5599507EC00C287B715F377 /* Connection */,
+				EFA5618A21DF0B297EE25A76 /* Screen */,
 				20A1464B0B67A4D2637C92F8 /* Security */,
 				068A4566B7BB6789FF1EB3BC /* Terminal */,
 				8921A3D697C093BD1D795BED /* Views */,
@@ -166,6 +175,17 @@
 			);
 			sourceTree = "<group>";
 		};
+		EFA5618A21DF0B297EE25A76 /* Screen */ = {
+			isa = PBXGroup;
+			children = (
+				4B65368170A283693302915B /* MacScreenView.swift */,
+				4D9968E64C102E46103E0259 /* ScreenCanvas.swift */,
+				0D3CCDB2DDB27E13198215B6 /* ScreenDecoder.swift */,
+				FE2B8CC07928139779579D6B /* ScreenSession.swift */,
+			);
+			path = Screen;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -199,7 +219,7 @@
 				LastUpgradeCheck = 1430;
 				TargetAttributes = {
 					E7EA8257D65466BE5F1BD811 = {
-						DevelopmentTeam = 2Y5BF8JZF6;
+						DevelopmentTeam = 5NGB93H5XN;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -253,6 +273,7 @@
 				F61FC6DBA530B98157F07F33 /* LockOverlay.swift in Sources */,
 				4D7DACD579256383E25F3BD7 /* MacConnection.swift in Sources */,
 				3A4B29E122A0FA6A186B0B64 /* MacControlsView.swift in Sources */,
+				02374AEB17813D79A3A88EBC /* MacScreenView.swift in Sources */,
 				CA59B7F25D5244954468925E /* MacsListView.swift in Sources */,
 				FEC04154D7AC3EAC1E83C08C /* NotchyMobileApp.swift in Sources */,
 				51F7918515D33CBAEED83958 /* Pairing.swift in Sources */,
@@ -260,6 +281,9 @@
 				C1E7432CF12A0AF7D908485F /* PairingView.swift in Sources */,
 				F6F1D2080669E907EED8008F /* QRScannerView.swift in Sources */,
 				3108B34D2AFD0DEBE13723B1 /* RemoteProtocol.swift in Sources */,
+				36EBFB329017681B209B13A0 /* ScreenCanvas.swift in Sources */,
+				4506ECD62081083F155D1FAF /* ScreenDecoder.swift in Sources */,
+				9F79EB41CF7F89049F46860F /* ScreenSession.swift in Sources */,
 				F3357A6634F7F0890B82202A /* TabsView.swift in Sources */,
 				E1DB116700B0704D2844A630 /* TerminalController.swift in Sources */,
 				78B8EB84AB302D577681C471 /* TerminalScreen.swift in Sources */,
@@ -328,7 +352,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
-				DEVELOPMENT_TEAM = 2Y5BF8JZF6;
+				DEVELOPMENT_TEAM = 5NGB93H5XN;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -399,7 +423,7 @@
 				COPY_PHASE_STRIP = NO;
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
-				DEVELOPMENT_TEAM = 2Y5BF8JZF6;
+				DEVELOPMENT_TEAM = 5NGB93H5XN;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;

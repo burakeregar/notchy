@@ -65,6 +65,64 @@ nonisolated enum RemoteProtocol {
         return text.range(of: pattern, options: .regularExpression) != nil
     }
 
+    // MARK: Screen sharing
+
+    /// Binary frames of the screen stream use this id where terminal frames put a tab id.
+    static let screenStreamId = UUID(uuidString: "5C2EE000-0000-4000-8000-000000000001")!
+
+    /// Screen payload kinds. A payload is `kind` (1 byte), `flags` (1 byte), the
+    /// presentation time in microseconds (8 bytes, big-endian), then the data.
+    enum ScreenPayloadKind: UInt8, Sendable {
+        /// H.264 parameter sets (SPS, then PPS), each as a 2-byte big-endian length and its bytes.
+        case parameterSets = 1
+        /// One H.264 access unit in AVCC form (4-byte big-endian length before each NAL unit).
+        case frame = 2
+    }
+
+    /// `flags` bit 0: the frame is a keyframe (decodable without earlier frames).
+    static let screenKeyframeFlag: UInt8 = 1
+
+    static func screenFrame(kind: ScreenPayloadKind, flags: UInt8, time: UInt64, data: Data) -> Data {
+        var payload = Data(capacity: 10 + data.count)
+        payload.append(kind.rawValue)
+        payload.append(flags)
+        withUnsafeBytes(of: time.bigEndian) { payload.append(contentsOf: $0) }
+        payload.append(data)
+        return binaryFrame(tab: screenStreamId, payload: payload)
+    }
+
+    static func parseScreenPayload(_ payload: Data) -> (kind: ScreenPayloadKind, flags: UInt8, time: UInt64, data: Data)? {
+        guard payload.count >= 10, let kind = ScreenPayloadKind(rawValue: payload[payload.startIndex]) else { return nil }
+        let flags = payload[payload.startIndex + 1]
+        var time: UInt64 = 0
+        for byte in payload[(payload.startIndex + 2)..<(payload.startIndex + 10)] { time = time << 8 | UInt64(byte) }
+        return (kind, flags, time, payload.subdata(in: (payload.startIndex + 10)..<payload.endIndex))
+    }
+
+    /// Parameter sets packed as in `ScreenPayloadKind.parameterSets`.
+    static func packParameterSets(_ sets: [Data]) -> Data {
+        var data = Data()
+        for set in sets {
+            data.append(UInt8(set.count >> 8 & 0xFF))
+            data.append(UInt8(set.count & 0xFF))
+            data.append(set)
+        }
+        return data
+    }
+
+    static func unpackParameterSets(_ data: Data) -> [Data] {
+        var sets: [Data] = []
+        var index = data.startIndex
+        while index + 2 <= data.endIndex {
+            let length = Int(data[index]) << 8 | Int(data[index + 1])
+            index += 2
+            guard index + length <= data.endIndex else { break }
+            sets.append(data.subdata(in: index..<(index + length)))
+            index += length
+        }
+        return sets
+    }
+
     static func parseBinaryFrame(_ data: Data) -> (tab: UUID, payload: Data)? {
         guard data.count >= 16 else { return nil }
         let b = [UInt8](data.prefix(16))
@@ -144,6 +202,53 @@ nonisolated struct RemoteKeepAwake: Codable, Equatable, Sendable {
     var endsAt: Double?
 }
 
+/// screen.started: what the stream shows.
+nonisolated struct RemoteScreenInfo: Codable, Equatable, Sendable {
+    /// Size of the video in pixels.
+    var width: Int
+    var height: Int
+    /// Size of the captured display in points (what input coordinates map onto).
+    var pointWidth: Double
+    var pointHeight: Double
+    var displayName: String?
+}
+
+/// screen.state: things the phone should show over the picture.
+nonisolated struct RemoteScreenState: Codable, Equatable, Sendable {
+    /// The Mac shows the lock screen or login window; synthetic input can't unlock it.
+    var locked: Bool
+    /// Notchy has the Accessibility permission, so clicks and keys work.
+    var canControl: Bool
+    /// Names of the devices watching the screen.
+    var viewers: [String]
+}
+
+/// screen.input: one pointer or keyboard action. Coordinates are fractions (0...1) of the
+/// display, from its top-left corner.
+nonisolated struct RemoteScreenInput: Codable, Equatable, Sendable {
+    /// move, down, up, click, scroll, key or text.
+    var kind: String
+    var x: Double?
+    var y: Double?
+    /// left (default) or right.
+    var button: String?
+    /// click and down: 1 for a single click, 2 for the second click of a double click.
+    var clickCount: Int?
+    /// scroll: points to scroll, positive dy scrolls content down (like a trackpad
+    /// swipe up), positive dx scrolls content right.
+    var dx: Double?
+    var dy: Double?
+    /// key: a named key (return, tab, escape, delete, forwardDelete, space, up, down, left,
+    /// right, home, end, pageUp, pageDown, f1…f12) or a single character.
+    var key: String?
+    /// key and click: any of command, shift, option, control.
+    var modifiers: [String]?
+    /// text: typed as is.
+    var text: String?
+
+    init(kind: String) { self.kind = kind }
+}
+
 /// Every JSON text frame from the server. Fields are filled depending on `type`.
 nonisolated struct ServerMessage: Codable, Sendable {
     var type: String
@@ -172,6 +277,9 @@ nonisolated struct ServerMessage: Codable, Sendable {
     var mode: String?
     var controller: String?
     var controllerName: String?
+    // screen.*
+    var screen: RemoteScreenInfo?
+    var screenState: RemoteScreenState?
     // install
     var url: String?
     var expiresAt: Double?
@@ -205,6 +313,12 @@ nonisolated struct ClientMessage: Codable, Sendable {
     var keepAwake: String?
     // remoteReady.set
     var on: Bool?
+    // screen.start: largest video width wanted, frames per second, bitrate in kbit/s
+    var maxWidth: Int?
+    var fps: Int?
+    var bitrate: Int?
+    // screen.input
+    var input: RemoteScreenInput?
 
     init(type: String) { self.type = type }
 }

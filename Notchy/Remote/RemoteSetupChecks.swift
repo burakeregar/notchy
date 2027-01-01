@@ -110,6 +110,20 @@ final class RemoteSetupChecks {
                     detail: "Turn it on as a last-resort way to see the whole Mac.",
                     actionTitle: "Open Sharing settings", actionURL: "x-apple.systempreferences:com.apple.Sharing-Settings.extension"))
 
+        // Screen from the iPhone app
+        list.append(CGPreflightScreenCaptureAccess()
+            ? Check(id: "screenrecording", title: "Screen Recording is allowed", state: .ok,
+                    detail: "The iPhone app can show the Mac's screen.")
+            : Check(id: "screenrecording", title: "Screen Recording isn't allowed", state: .warning,
+                    detail: "Needed to see the Mac's screen from the iPhone app. macOS asks once; turn Notchy on in the list it opens.",
+                    actionTitle: "Allow", actionURL: "notchy:screen-recording"))
+        list.append(AXIsProcessTrusted()
+            ? Check(id: "accessibility", title: "Accessibility is allowed", state: .ok,
+                    detail: "The iPhone app can click and type on the Mac's screen.")
+            : Check(id: "accessibility", title: "Accessibility isn't allowed", state: .warning,
+                    detail: "Needed to click and type on the Mac's screen from the iPhone app (watching works without it).",
+                    actionTitle: "Allow", actionURL: "notchy:accessibility"))
+
         // Staying up
         let loginItem = SMAppService.mainApp.status == .enabled
         list.append(loginItem
@@ -185,6 +199,16 @@ final class RemoteSetupChecks {
             try? SMAppService.mainApp.register()
         case "notchy:remote-ready":
             RemoteReady.shared.setOn(true)
+        case "notchy:screen-recording":
+            // Adds Notchy to the list (and asks, the first time), then opens it.
+            if !CGRequestScreenCaptureAccess() {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+            }
+        case "notchy:accessibility":
+            let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            if !AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary) {
+                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+            }
         case "notchy:lid-helper":
             Task { _ = await RemoteReady.shared.installHelper(); await run() }
             return
