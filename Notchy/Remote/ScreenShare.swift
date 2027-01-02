@@ -55,7 +55,12 @@ final class ScreenShare: NSObject, RemoteScreenSource {
         }
         starting = true
         wakeDisplay()
-        Task { await self.beginCapture(wanted) }
+        // A virtual display added a moment ago isn't in ScreenCaptureKit's list yet.
+        let delay = RemoteDisplay.shared.settleDelay
+        Task {
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            await self.beginCapture(wanted)
+        }
     }
 
     func stopScreen() {
@@ -85,6 +90,10 @@ final class ScreenShare: NSObject, RemoteScreenSource {
 
     func screenViewersChanged(_ names: [String]) {
         indicator.update(viewers: names)
+    }
+
+    func setDisplayWanted(_ wanted: Bool) {
+        RemoteDisplay.shared.setWanted(wanted)
     }
 
     func listWindows() -> [RemoteApp] { switcher.list() }

@@ -10,6 +10,8 @@ protocol TerminalSink: AnyObject {
     /// The socket is authenticated (again): attach now.
     func connectionReady()
     func connectionLost()
+    /// terminal.image was saved and its path pasted into the prompt, or it failed.
+    func handleImageResult(error: String?)
 }
 
 /// Receives the screen stream (see ScreenSession). Held weakly by the connection.
@@ -92,6 +94,9 @@ final class MacConnection {
 
     var pairing: Pairing? { PairingStore.shared.pairing(pairingId) }
     var isReady: Bool { phase == .ready }
+    /// Counts authenticated connections, so per-connection requests can be sent again
+    /// after a reconnect (the Mac forgets them with the old connection).
+    @ObservationIgnored private(set) var readyCount = 0
     var canWrite: Bool { isReady && scope != "view" }
 
     // MARK: Lifecycle
@@ -241,6 +246,7 @@ final class MacConnection {
             serverVerified = true
             authenticate(nonce: nonce)
         case "ready":
+            readyCount += 1
             phase = .ready
             lastError = nil
             retryIndex = 0
@@ -265,6 +271,8 @@ final class MacConnection {
             if let tab = message.tab { sinks[tab]?.sink?.handleExited() }
         case "screen.started", "screen.state", "screen.stopped", "windows":
             screenSink?.screenMessage(message)
+        case "image.attached":
+            if let tab = message.tab { sinks[tab]?.sink?.handleImageResult(error: nil) }
         case "install":
             if let text = message.url, let url = URL(string: text) { installURL = url }
         case "error":
@@ -294,6 +302,12 @@ final class MacConnection {
     }
 
     private func handleError(code: String, message: String, signature: String?) {
+        if code.hasPrefix("image_") {
+            // Errors carry no tab; only the tab sending an image takes it.
+            let text = message.isEmpty ? "The Mac couldn't add the image." : message
+            for entry in sinks.values { entry.sink?.handleImageResult(error: text) }
+            return
+        }
         if code.hasPrefix("screen_"), let screenSink {
             screenSink.screenError(code: code, message: message)
             return

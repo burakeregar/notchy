@@ -15,8 +15,8 @@ struct ScreenSharingView: View {
 
     var body: some View {
         if let pairing = store.pairing(macId) {
-            ScreenSharingContent(session: ScreenSharingSession(
-                pairing: pairing, suggestedUsername: manager.connection(macId)?.mac?.accountName))
+            ScreenSharingContent(session: ScreenSharingStore.shared.session(
+                for: pairing, suggestedUsername: manager.connection(macId)?.mac?.accountName))
         } else {
             ContentUnavailableView("Mac Not Found", systemImage: "laptopcomputer.slash")
         }
@@ -59,14 +59,20 @@ private struct ScreenSharingContent: View {
                 }
             }
         }
-        .onAppear { session.start() }
-        .onDisappear { session.stop() }
+        .onAppear {
+            ScreenSharingStore.shared.retain(session.pairing.id)
+            session.setVisible(true)
+            session.start()
+        }
+        .onDisappear {
+            // Kept (paused) while the Mac's screen view is showing: disconnecting would lock
+            // the Mac again. The store disconnects once neither screen is showing.
+            session.setVisible(false)
+            ScreenSharingStore.shared.release(session.pairing.id)
+        }
         .onChange(of: scenePhase) { _, phase in
-            switch phase {
-            case .active: session.start()
-            case .background: session.stop()
-            default: break
-            }
+            // Going to the background disconnects (the store sees to it).
+            if phase == .active { session.start() }
         }
     }
 

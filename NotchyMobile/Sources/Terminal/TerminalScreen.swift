@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftTerm
 import SwiftUI
 
@@ -32,6 +33,19 @@ private struct TerminalScreenContent: View {
                 SizeHeader(controller: controller, connection: connection)
                 TerminalRepresentable(controller: controller)
                     .overlay { statusOverlay(controller) }
+                    .overlay(alignment: .bottomTrailing) {
+                        if !controller.followsOutput {
+                            Button("Jump to Bottom", systemImage: "arrow.down") { controller.jumpToBottom() }
+                                .font(.footnote.weight(.medium))
+                                .buttonStyle(.borderedProminent)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
+                                .padding(12)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(.easeOut(duration: 0.15), value: controller.followsOutput)
+                    .overlay(alignment: .bottom) { imageStatus(controller) }
                 KeyBar(controller: controller, quickReplies: tab?.quickReplies ?? [])
             } else {
                 Spacer()
@@ -86,6 +100,27 @@ private struct TerminalScreenContent: View {
         } message: { url in
             Text(url.absoluteString)
         }
+    }
+
+    @ViewBuilder
+    private func imageStatus(_ controller: TerminalController) -> some View {
+        Group {
+            if controller.sendingImage {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Sending the image…")
+                }
+            } else if let notice = controller.imageNotice {
+                Label(notice, systemImage: "photo")
+            }
+        }
+        .font(.footnote)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.bottom, 12)
+        .opacity(controller.sendingImage || controller.imageNotice != nil ? 1 : 0)
+        .allowsHitTesting(false)
     }
 
     @ViewBuilder
@@ -188,6 +223,8 @@ private struct SizeHeader: View {
 private struct KeyBar: View {
     var controller: TerminalController
     var quickReplies: [RemoteQuickReply]
+    @State private var choosingPhoto = false
+    @State private var photo: PhotosPickerItem?
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -198,6 +235,14 @@ private struct KeyBar: View {
                     Image(systemName: "keyboard")
                 }
                 .accessibilityLabel("Show or hide the keyboard")
+                Menu {
+                    Button("Choose Photo", systemImage: "photo.on.rectangle") { choosingPhoto = true }
+                    Button("Paste Image", systemImage: "doc.on.clipboard") { controller.attachPastedImage() }
+                } label: {
+                    Image(systemName: "photo.badge.plus")
+                }
+                .disabled(controller.sendingImage)
+                .accessibilityLabel("Attach an image")
                 Button("esc") { controller.send([0x1b]) }
                 Button("^C") { controller.send([0x03]) }
                     .accessibilityLabel("Control C")
@@ -239,6 +284,18 @@ private struct KeyBar: View {
             .padding(.vertical, 6)
         }
         .background(Color(white: 0.08))
+        .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images)
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            photo = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                    controller.attachImage(image)
+                } else {
+                    controller.showImageNotice("Couldn't load that photo.")
+                }
+            }
+        }
     }
 
     @ViewBuilder

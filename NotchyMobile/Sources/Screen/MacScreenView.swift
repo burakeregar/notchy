@@ -74,6 +74,7 @@ private struct ScreenContent: View {
         .sheet(isPresented: $showSwitcher) { WindowSwitcherSheet(session: session) }
         .onAppear {
             isVisible = true
+            ScreenSharingStore.shared.retain(connection.pairingId)
             session.start()
         }
         #if DEBUG
@@ -84,6 +85,7 @@ private struct ScreenContent: View {
         #endif
         .onDisappear {
             isVisible = false
+            ScreenSharingStore.shared.release(connection.pairingId)
             session.stop()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -100,6 +102,18 @@ private struct ScreenContent: View {
             Spacer()
             if let notice = session.notice {
                 ScreenBanner(systemImage: "exclamationmark.triangle", text: notice, tint: .orange)
+            }
+            if let sharing = ScreenSharingStore.shared.existing(connection.pairingId),
+               sharing.passwordSent, sharing.phase == .connected {
+                // macOS locks the Mac again when Screen Sharing disconnects.
+                HStack(spacing: 10) {
+                    ScreenBanner(systemImage: "lock.open",
+                                 text: "Unlock Mac keeps the Mac unlocked. It locks again when you leave this screen.",
+                                 tint: .green)
+                    Button("Lock Now") { sharing.stop() }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                }
             }
             if session.phase == .streaming, let state = session.state {
                 if state.locked {

@@ -15,6 +15,9 @@ protocol RemoteHost: AnyObject {
     /// Resize the tab to a client's grid, or back to the Mac view's size when nil.
     func remoteApplyGrid(_ tab: UUID, cols: Int?, rows: Int?)
     func remoteInput(_ tab: UUID, data: Data)
+    /// Saves an image (JPEG or PNG, checked) and pastes its path into the tab's prompt.
+    /// Nil when done, else a message for the client.
+    func remoteAttachImage(_ tab: UUID, data: Data, fileExtension: String) -> String?
     func remoteCreateTab(groupId: UUID?)
     /// Closes the tab like its close button on the Mac: ends its shell and removes it.
     func remoteCloseTab(_ tab: UUID)
@@ -40,6 +43,9 @@ protocol RemoteScreenSource: AnyObject {
     var canControlScreen: Bool { get }
     /// The devices watching changed (for the indicator on the Mac).
     func screenViewersChanged(_ names: [String])
+    /// Whether any client is watching the screen or using Unlock Mac, so the Mac needs a
+    /// display to show (a virtual one when the lid is closed). Called before `startScreen`.
+    func setDisplayWanted(_ wanted: Bool)
     /// Running apps and their windows, most recently used first.
     func listWindows() -> [RemoteApp]
     /// Brings a window (from the last list) or an app to the front.
@@ -84,6 +90,8 @@ final class RemoteClient {
     var overflowed: Set<UUID> = []
     /// Receives the screen stream.
     var watchingScreen = false
+    /// Using Screen Sharing (Unlock Mac), which also needs a display to show.
+    var wantsDisplay = false
     /// Frames are skipped until the next keyframe (just started, or it fell behind).
     var screenNeedsKeyframe = true
     var lastScreenState: RemoteScreenState?
@@ -408,6 +416,7 @@ final class RemoteServer {
         guard clients.removeValue(forKey: client.id) != nil else { return }
         for tab in client.attached.keys { detach(tab, client: client) }
         stopWatchingScreen(client)
+        updateDisplayWanted()
         if let device = client.device {
             RemoteAudit.log("disconnected after \(Int(Date().timeIntervalSince(client.connectedAt)))s", device: device)
         }
@@ -521,6 +530,22 @@ final class RemoteServer {
             if message.type == "terminal.takeControl" || controllers[tab] == client.id {
                 takeControl(tab, client: client)
             }
+        case "terminal.image":
+            guard let tab = message.tab, let text = message.image else { return badRequest(client) }
+            guard requireFull(client), client.attached[tab] != nil else { return }
+            guard let data = Data(base64Encoded: text), let fileExtension = RemoteImages.fileExtension(of: data) else {
+                client.socket.send(json: errorMessage("image_invalid", "That isn't a JPEG or PNG image."))
+                return
+            }
+            if let failure = host?.remoteAttachImage(tab, data: data, fileExtension: fileExtension) {
+                client.socket.send(json: errorMessage("image_failed", failure))
+                return
+            }
+            let name = host?.remoteTabs().first(where: { $0.id == tab })?.name ?? tab.uuidString
+            RemoteAudit.log("attached an image (\(data.count / 1024) KB) in tab \(name)", device: client.device)
+            var reply = ServerMessage(type: "image.attached")
+            reply.tab = tab
+            client.socket.send(json: reply)
         case "terminal.releaseControl":
             guard let tab = message.tab else { return badRequest(client) }
             if controllers[tab] == client.id { releaseToMac(tab, notify: true) }
@@ -556,6 +581,13 @@ final class RemoteServer {
             startWatchingScreen(client, message: message)
         case "screen.stop":
             stopWatchingScreen(client)
+        case "display.prepare":
+            guard requireFull(client) else { return }
+            client.wantsDisplay = true
+            updateDisplayWanted()
+        case "display.release":
+            client.wantsDisplay = false
+            updateDisplayWanted()
         case "screen.keyframe":
             guard client.watchingScreen else { return }
             client.screenNeedsKeyframe = true
@@ -620,6 +652,7 @@ final class RemoteServer {
             RemoteAudit.log("screen sharing started", device: client.device)
             screenViewersUpdated()
         }
+        updateDisplayWanted()
         client.screenNeedsKeyframe = true
         client.lastScreenState = nil
         source.startScreen(
@@ -654,9 +687,14 @@ final class RemoteServer {
         screenParameterSets = nil
     }
 
+    private func updateDisplayWanted() {
+        screenSource?.setDisplayWanted(clients.values.contains { $0.isReady && ($0.watchingScreen || $0.wantsDisplay) })
+    }
+
     private func screenViewersUpdated() {
         screenViewers = screenWatchers.sorted { $0.connectedAt < $1.connectedAt }.compactMap { $0.device?.name }
         screenSource?.screenViewersChanged(screenViewers)
+        updateDisplayWanted()
         for client in screenWatchers { sendScreenState(to: client) }
     }
 

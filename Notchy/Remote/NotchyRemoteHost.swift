@@ -117,6 +117,23 @@ final class NotchyRemoteHost: RemoteHost {
         store.recordUse(of: tab)
     }
 
+    func remoteAttachImage(_ tab: UUID, data: Data, fileExtension: String) -> String? {
+        guard let view = view(tab) else { return "That tab has no terminal." }
+        let url: URL
+        do {
+            url = try RemoteImages.save(data, fileExtension: fileExtension)
+        } catch {
+            Log.warning("Couldn't save an image from a remote client: \(error.localizedDescription)", category: "remote")
+            return "The Mac couldn't save the image."
+        }
+        // Pasted like a dropped file, so Claude Code sees one paste and makes it an attachment.
+        var text = RemoteImages.pasteText(for: url.path)
+        if view.getTerminal().bracketedPasteMode { text = "\u{1b}[200~" + text + "\u{1b}[201~" }
+        view.send(txt: text)
+        store.recordUse(of: tab)
+        return nil
+    }
+
     func remoteCreateTab(groupId: UUID?) {
         store.createQuickSession(inGroup: groupId)
     }

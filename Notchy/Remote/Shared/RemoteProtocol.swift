@@ -349,6 +349,8 @@ nonisolated struct ClientMessage: Codable, Sendable {
     var pid: Int32?
     // screen.action: missionControl, showDesktop or appWindows
     var action: String?
+    // terminal.image: base64 of a JPEG or PNG for the tab's prompt
+    var image: String?
 
     init(type: String) { self.type = type }
 }

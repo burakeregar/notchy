@@ -36,6 +36,11 @@ nonisolated final class VNCClient: @unchecked Sendable {
     private let lock = NSLock()
     private var socket: VNCSocket?
     private var stopped = false
+    /// No pictures are asked for while paused (the view is hidden), so the connection
+    /// costs nothing but keeps the Mac unlocked. Both under `lock`.
+    private var paused = false
+    private var updateDue = false
+    private var requestSize = (width: 0, height: 0)
     private var framebuffer = VNCFramebuffer(width: 0, height: 0)
     private let inflater = VNCInflater()
     private var lastPublish = Date.distantPast
@@ -101,6 +106,25 @@ nonisolated final class VNCClient: @unchecked Sendable {
         for scalar in text.unicodeScalars {
             tap(VNCKeysym.forCharacter(scalar))
         }
+    }
+
+    /// Pauses or resumes pictures. Resuming asks for the whole screen, since it may have
+    /// changed meanwhile.
+    func setPaused(_ value: Bool) {
+        lock.lock()
+        let resume = paused && !value && updateDue
+        paused = value
+        if resume { updateDue = false }
+        let size = requestSize
+        lock.unlock()
+        if resume { send(Self.updateRequest(incremental: false, width: size.width, height: size.height)) }
+    }
+
+    private static func updateRequest(incremental: Bool, width: Int, height: Int) -> [UInt8] {
+        var message: [UInt8] = [3, incremental ? 1 : 0]
+        message.appendU16(0); message.appendU16(0)
+        message.appendU16(UInt16(clamping: width)); message.appendU16(UInt16(clamping: height))
+        return message
     }
 
     private func send(_ bytes: [UInt8]) {
@@ -200,7 +224,11 @@ nonisolated final class VNCClient: @unchecked Sendable {
             case 0:
                 try readFramebufferUpdate(socket)
                 publish()
-                try requestUpdate(socket, incremental: true)
+                lock.lock()
+                let isPaused = paused
+                if isPaused { updateDue = true }
+                lock.unlock()
+                if !isPaused { try requestUpdate(socket, incremental: true) }
             case 1: // colour map entries (unused in true color)
                 _ = try socket.read(1)
                 _ = try socket.readU16()
@@ -224,10 +252,10 @@ nonisolated final class VNCClient: @unchecked Sendable {
     }
 
     private func requestUpdate(_ socket: VNCSocket, incremental: Bool) throws {
-        var message: [UInt8] = [3, incremental ? 1 : 0]
-        message.appendU16(0); message.appendU16(0)
-        message.appendU16(UInt16(clamping: framebuffer.width)); message.appendU16(UInt16(clamping: framebuffer.height))
-        try socket.write(message)
+        lock.lock()
+        requestSize = (framebuffer.width, framebuffer.height)
+        lock.unlock()
+        try socket.write(Self.updateRequest(incremental: incremental, width: framebuffer.width, height: framebuffer.height))
     }
 
     // MARK: Authentication

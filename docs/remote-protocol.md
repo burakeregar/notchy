@@ -82,8 +82,9 @@ The server closes a socket that sends nothing for 60 seconds; clients send `{"ty
 | `windows` | `apps`: `pid`, `name`, `bundleId`, `icon` (64×64 PNG, base64), `isActive`, `isHidden`, `windows` (`id`, `title`, `minimized`) | Reply to `windows.list`: the app in front first, then by the order of their windows on screen, then apps with windows elsewhere (another Space, minimized), then the rest. Window ids last until the next list |
 | `screen.state` | `screenState` (`locked`, `canControl`, `viewers`) | Sent when it changes: the Mac is locked (synthetic input can't unlock it), Notchy lacks Accessibility (watching still works), who is watching |
 | `screen.stopped` | `code`, `message` | The stream ended on the Mac's side: `screen_permission` (no Screen Recording), `mac_stopped` (Stop on the Mac), `screen_error` |
+| `image.attached` | `tab` | Answer to `terminal.image`: the image was saved and its path pasted into the tab's prompt |
 | `install` | `url`, `expiresAt` | Answer to `install.request`: an `itms-services://` link valid for 10 minutes |
-| `error` | `code`, `message` | A request failed (`forbidden` for a `view` device, `no_such_tab`, `bad_request`, `no_build`) |
+| `error` | `code`, `message` | A request failed (`forbidden` for a `view` device, `no_such_tab`, `bad_request`, `no_build`, `image_invalid` or `image_failed` for `terminal.image`) |
 | `pong` | | |
 
 `RemoteTab` order is the Mac's tab order (groups contiguous, ungrouped first). `RemoteTab.status` is one of `idle`, `working`, `waitingForInput`, `interrupted`, `taskCompleted`. `controller` is `"mac"` or the device id of the client controlling the size, and `controllerName` is that device's name (absent when the Mac controls it).
@@ -100,6 +101,7 @@ Every non-optional field of `RemoteTab` and `RemoteMacState` is always present (
 | `terminal.takeControl` | `tab`, `cols`, `rows` | full | Switch from view to control |
 | `terminal.releaseControl` | `tab` | full | Give the size back to the Mac now |
 | binary frame | tab UUID + bytes | full | Keyboard input for the tab, exactly as a terminal would send it (`\r` for Return, `\u{1b}` for Esc, `\u{3}` for Ctrl-C, `\u{1b}[A` for Up). Input from a client in view mode also takes control. A frame that holds nothing but terminal replies (device attributes `CSI … c`, cursor position `CSI … R`, status `CSI … n`, mode reports `CSI … $y`, focus `CSI I`/`CSI O`, OSC color replies, DCS strings) is dropped: the client's emulator answering the program's queries must neither reach the shell twice nor count as typing. Clients should still avoid sending them |
+| `terminal.image` | `tab`, `image` (base64 JPEG or PNG; the whole message may be at most 8 MB) | full, attached to the tab | Attach an image to the prompt: the Mac checks the file type by its first bytes, saves it in `~/Library/Caches/Notchy/Images` (0600, removed after 7 days) and pastes its shell-escaped path into the tab (as a bracketed paste when the terminal has that mode on), which Claude Code turns into an image attachment. Doesn't take control of the tab's size. Answered with `image.attached`, or `image_invalid` / `image_failed`. Logged in remote.log. The iPhone app sends JPEG at most 2400 pixels on the long side |
 | `tab.start` | `tab` | full | Start a restored tab's terminal (resumes its Claude conversation) |
 | `tab.create` | `groupId` (optional) | full | New tab, like the + button |
 | `tab.close` | `tab` | full | Close the tab like its close button on the Mac: ends its shell and whatever runs in it, and removes the tab. Clients attached to it get `terminal.exited`; the Claude conversation stays resumable with `claude --resume`. Logged in remote.log |
@@ -113,6 +115,8 @@ Every non-optional field of `RemoteTab` and `RemoteMacState` is always present (
 | `windows.list` | | full, while watching | Ask for the running apps and their windows; answered with `windows` |
 | `windows.focus` | `windowId` (from the last `windows`) or `pid` | full, while watching | Bring that window, or that app, to the front (unminimizes and unhides; an app with no window opens one, as from the Dock). Errors: `screen_window_gone`, `screen_accessibility` |
 | `screen.action` | `action`: `missionControl`, `showDesktop`, `appWindows` | full, while watching | Opens Mission Control in that mode |
+| `display.prepare` | | full | The client is using macOS Screen Sharing (Unlock Mac). With the lid closed and no other display, Notchy adds a virtual display so the Mac has a screen to show once it's unlocked; watching the screen (`screen.start`) does the same. Per connection: send it again after reconnecting |
+| `display.release` | | view | Done with Screen Sharing. The virtual display goes once no client wants one and the Mac is unlocked (while it is locked, macOS can't remove it) |
 | `install.request` | | full | Ask for an install link for the iOS app |
 | `ping` | | view | |
 
